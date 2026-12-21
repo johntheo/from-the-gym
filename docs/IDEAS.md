@@ -35,31 +35,6 @@ Rubrica que vou usar (derivada dos critérios oficiais):
 | 5 | Eu mostraria para um amigo? (Community Choice + Funniest) | médio |
 | 6 | Está acabado e polido, sem pontas soltas? | médio |
 
-## Bots: OpenBot, OpenClaw, Dots, Grok Bot
-
-| Plataforma | O que é | Para nós |
-| --- | --- | --- |
-| **OpenBot** (openbot.run) | App desktop/servidor que roda Claude, Codex, Gemini, Grok etc. como "time de agentes". Skills em `SKILL.md` + Marketplace, **routines agendadas**, proatividade, responde em **WhatsApp, Telegram, Slack e Discord**, cliente MCP via os CLIs. Importa agentes do Grok Bot | ✅ **Viável como canal**: publicar um agente/skill "Hevy Coach" no Marketplace |
-| OpenClaw | Agente self-hosted, skills em Markdown, WhatsApp/Telegram | ✅ mesmo papel do OpenBot |
-| Grok Bot | Sem API, mas **exporta agentes para o OpenBot** | ↪ chega via OpenBot |
-| OpenAI Dots | Sem API pública; ChatGPT Pro, só nos EUA | ❌ |
-
-**Limites do OpenBot/OpenClaw como entrega única:**
-
-1. **Fricção para o juiz**: instalar o app + ter um plano de IA → falha na pergunta 1.
-2. **Community Choice conta conexões no *nosso* OAuth app.** Se a skill usar o MCP oficial da Hevy, nada conta para nós e o app não é "nosso".
-3. Roda local → **não recebe o webhook da Hevy** (precisa de URL pública).
-4. O WhatsApp do OpenBot usa um cliente não oficial (risco de bloqueio do número).
-
-**Arquitetura que resolve:** um **cérebro hospedado** (nosso OAuth + webhook + lógica) com vários canais na frente:
-
-```
-Hevy ──webhook──▶  Backend (OAuth, regras, LLM)  ──▶  Telegram (zero install: caminho do juiz)
-                              │                    ──▶  Skill/agent no OpenBot e OpenClaw (usa o seu agente)
-                              └── MCP próprio ─────▶  Claude / ChatGPT / qualquer cliente MCP
-```
-
-O argumento para o juiz: **"bring your own agent"**, o mesmo discurso de IA da Hevy. ⚠️ Termos: o MCP próprio deve expor **ferramentas de coach**, não ser um proxy genérico da API (proibido).
 
 ## As 5 ideias consolidadas
 

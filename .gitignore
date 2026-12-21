@@ -1,0 +1,17 @@
+# deps / build
+node_modules/
+.next/
+dist/
+build/
+.turbo/
+.vercel/
+
+# env & secrets (nunca commitar tokens Hevy/Telegram/LLM)
+.env
+.env.*
+!.env.example
+
+# local
+.DS_Store
+*.log
+.claude/settings.local.json

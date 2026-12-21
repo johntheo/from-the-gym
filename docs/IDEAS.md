@@ -1,6 +1,19 @@
-# Ideias — Hevy Labs (rodada 3)
+# Ideias — Hevy Labs (rodada 4)
 
-Contexto e regras: [HACKATHON.md](HACKATHON.md). Atualizado em 2026-12-21.
+Contexto e regras: [HACKATHON.md](HACKATHON.md). Evidência de usuários: [RESEARCH-USER-PAIN.md](RESEARCH-USER-PAIN.md). Atualizado em 2026-12-21.
+
+## O que a pesquisa de dor do usuário mudou (rodada 4)
+
+| Evidência (Reddit, reviews) | Implicação |
+| --- | --- |
+| Pessoas **esquecem de marcar sets** no meio do treino; o sync do relógio **apaga sets** | Nova feature do Spotter: **conferência pós-treino** (compara com a rotina e pergunta "fez esses 2 sets?") |
+| **Voz entre sets é rejeitada** ("academia é barulhenta"); voz **depois** do treino é o exemplo da própria Hevy | Nota de voz só depois do treino, sempre com tela de confirmação |
+| Contadores automáticos de reps (relógio) são vistos como "pouco confiáveis" | Reforça: nada de sensor ou câmera para logar |
+| Revisão de técnica por vídeo é pouco confiável, e "review errada é pior que nenhuma". O upload da API aceita só imagens (máx. 3 mídias) | Vídeo vira **extra opcional** no Spotter e sai do Meet Day |
+| Gráficos **não têm eixo de tempo proporcional**; 1RM fica enterrado; falta "volume vs. última vez" | Nova ideia de Data viz: **Progress Line** |
+| **Plano grátis só guarda 3 meses de histórico** | ⚠️ Testar se a API também corta em 3 meses para contas free: afeta qualquer analytics |
+| Sessão com amigo é pedida, mas a API não expõe amigos nem conta de terceiros | Descartada |
+| Quem já usa rotina diz que logar é "um check, os pesos se preenchem sozinhos" | Um app só para logar mais rápido parece redundante para o juiz |
 
 ## Como um juiz da Hevy vai olhar
 
@@ -59,9 +72,10 @@ Junta: coach pós-treino + check-in matinal + nota de voz → treino + revisão 
 | Recurso | Como | Por que o juiz liga |
 | --- | --- | --- |
 | Revisão pós-treino | Webhook `workout.created` → análise → proposta de diff na rotina → ✅/❌ → PUT routine | Proativo; o MCP e o Trainer não fazem isso. Controle explícito |
+| **Conferência pós-treino** | Webhook → compara o treino salvo com a rotina → "faltou o 3º set do supino, você fez? quanto?" → PUT workout só se confirmado | Ataca a dor nº 1 dos usuários (esquecer de logar, sync do relógio). Nunca inventa sets |
 | Check-in matinal | Routine: "dormiu? dor? quanto tempo tem?" → ajusta o treino do dia | Contexto que o Trainer não tem (a API não tem HR nem sono) |
-| Nota de voz → treino | Áudio → transcrição → match de exercício → confirmação → POST workout | Exemplo citado pela própria Hevy |
-| Dica de técnica por vídeo | Vídeo anexado no Hevy (`media[]`) → pose + visão → **pinned note** no exercício | Fecha o ciclo **dentro do app Hevy**: a dica aparece no próximo treino |
+| Nota de voz → treino | **Depois** do treino: áudio → transcrição → match de exercício → tela de confirmação → POST workout | Exemplo citado pela própria Hevy. Voz entre sets foi rejeitada pelos usuários |
+| *(extra, cortável)* Dica de técnica por vídeo | Vídeo anexado no Hevy (`media[]`) → pose + visão → **pinned note** no exercício | Fecha o ciclo dentro do app Hevy, mas é pouco confiável: só com aviso explícito de limite |
 | Raciocínio visível | Cada sugestão cita os dados (sets, RPE, tendência) e o nível de confiança | Critério oficial "show its reasoning" + honestidade |
 
 - **Rubrica**: 1 ✅ (Telegram) · 2 ✅✅ · 3 ✅✅ · 4 ✅ (logging + analytics) · 5 ⚠️ · 6 depende do escopo.
@@ -74,7 +88,7 @@ Junta: coach pós-treino + check-in matinal + nota de voz → treino + revisão 
 
 > "Do bloco de peaking à plataforma: escolhe suas 3 pedidas, checa a profundidade do agachamento pelo vídeo e monta o peaking no Hevy."
 
-Junta: escolha de tentativas + checagem de profundidade e lockout por vídeo + rotina de peaking + linguagem do esporte (RPE, e1RM, DOTS/Wilks, kg/lb, regras de anilhas IPF/USAPL).
+Junta: escolha de tentativas + rotina de peaking + (rodada 4: **sem vídeo**; checagem de profundidade só como extra) + linguagem do esporte (RPE, e1RM, DOTS/Wilks, kg/lb, regras de anilhas IPF/USAPL).
 
 - **Rubrica**: 1 ✅ (web + OAuth) · 2 ✅✅ (nada parecido) · 3 ✅ · 4 ⚠️ (nicho) · 5 ✅ na comunidade de powerlifting.
 - **Viabilidade: 4/5** (sem vídeo: 5/5). Profundidade de agachamento com pose de perfil é o caso de visão mais confiável.
@@ -109,10 +123,33 @@ Junta: detecção de plateau (tendência de e1RM com detecção de mudança) + f
 - **Rubrica**: 1 ✅ · 2 ✅ (o MCP importa PDF, não fala CrossFit) · 4 ⚠️.
 - **Viabilidade: 4/5.** Risco: CrossFit loga mal no modelo de sets da Hevy (AMRAP/EMOM).
 
+### 6. Progress Line: o gráfico que os usuários pedem · Data viz (novo, rodada 4)
+
+> "Seu e1RM ao longo do tempo real, não por sessão. Platôs e pausas aparecem como são."
+
+Junta: eixo de tempo proporcional (pausas viram buracos visíveis) + e1RM/1RM em destaque + "hoje vs. última vez" por exercício + marcação de blocos.
+
+- **Rubrica**: 1 ✅✅ (conectou, viu o gráfico) · 2 ✅ (resolve reclamação documentada no Reddit) · 3 ✅✅ (honesto com o tempo).
+- **Viabilidade: 5/5.**
+- **Riscos**: dashboards existem na comunidade (diferencial = atacar exatamente as reclamações); a Hevy prometeu analytics em 2026 e pode lançar algo parecido; limite de 3 meses no free.
+
+### 7. Same Set: companion de logging (proposta do Mozart) · Utility
+
+> "Abra a rotina de hoje: cada set já vem com o peso da última vez. Um toque loga. No fim, mostra o comparativo e salva no Hevy."
+
+Inclui: forgot-to-log rebuild, nota pós-treino, resgate de sets perdidos pelo relógio.
+
+- **Visão de juiz**: o log com rotina já vem com valores anteriores e 1 check, e a Hevy acabou de lançar teclado próprio. Um **segundo app de logging compete com o pilar central da Hevy** e parece redundante para quem já usa rotina. Risco extra: ser lido como "tracker substituto" nos Terms.
+- **O que aproveitar**: o *forgot-to-log rebuild*, o *watch-sync rescue* e a *nota pós-treino* foram absorvidos pelo **Spotter** (conferência pós-treino + voz). Funcionam melhor como reação ao treino salvo do que como app separado.
+- **Viabilidade: 4/5**, mas teto baixo de prêmio.
+
 ## Descartadas (e por quê)
 
 | Ideia | Motivo |
 | --- | --- |
+| Celular no peso detectando carga e reps | O acelerômetro não lê anilha; nada confiável para o juiz em 2 min (análise do Mozart) |
+| Sessão com amigo / logar pelos dois | A API não lê amigos nem escreve em conta de terceiros; conflita com a regra de dados entre usuários |
+| Vídeo que corta reels + review automática | Não resolve logging; review errada é pior que nenhuma; privacidade de quem aparece no vídeo |
 | Wrapped do ano | O Year in Review da Hevy já existe |
 | Bot do grupo de treino / ranking | Compartilhar com terceiros exige aprovação da Hevy; agregação entre usuários é proibida; Gym leaderboards vêm aí |
 | Contador de reps pela câmera | O juiz teria de se filmar; compete com o logging nativo |
@@ -130,6 +167,8 @@ Junta: detecção de plateau (tendência de e1RM com detecção de mudança) + f
 | 2. Meet Day | Niche | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | €1k + Staff possível |
 | 4. Plateau Radar | Insight | ⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐⭐ | €1k |
 | 5. Box Board | Niche | ⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐ | €1k |
+| 6. Progress Line | Data viz | ⭐⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐⭐⭐ | €1k (+ Staff possível) |
+| 7. Same Set | Utility | ⭐⭐ | ⭐⭐ | ⭐⭐⭐⭐ | €1k (absorvido no Spotter) |
 
 ## Recomendação
 

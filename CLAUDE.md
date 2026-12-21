@@ -8,6 +8,7 @@ Antes de decidir produto, escopo ou feature, leia:
 
 - `docs/HACKATHON.md`: regras do Hevy Labs, API, Developer Terms
 - `docs/IDEAS.md`: ideias e decisões
+- `docs/RESEARCH-USER-PAIN.md`: dores reais de usuários da Hevy (Reddit e reviews). Use como evidência ao priorizar features
 
 ## Regras que não podem ser quebradas
 

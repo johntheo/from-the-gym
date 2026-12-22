@@ -37,6 +37,28 @@ Julgado **como submetido**: nada adicionado depois conta.
 - Formulário: developers.hevy.com/labs → intake form. Precisa de: **link ao vivo (ou install) que os juízes usem com a própria conta Hevy**, repo, 3 screenshots, instruções de teste, categoria, info de privacidade/técnica.
 - Nunca incluir chaves, secrets, tokens.
 
+## Formato de entrega e como os juízes testam
+
+Regras, seção 05: "a working link or installation instructions". **Não precisa ser nativo.** A única exigência fixa é que os juízes testem com a **própria conta Hevy**.
+
+| Formato | Pode? | Esforço do juiz | Risco |
+| --- | --- | --- | --- |
+| **Web app hospedado** (Vercel) | Sim | Abre o link, clica em "Conectar Hevy" e usa | Baixo |
+| Bot (Telegram) + página web para o login | Sim | Abre o bot, faz login com a Hevy pelo link, conversa | Baixo a médio |
+| App nativo (TestFlight ou APK) | Sim, via instruções de instalação | Instala o build, talvez precise de convite | Alto: review da Apple, juiz pode usar outro sistema |
+| Skill do OpenBot, MCP ou extensão de navegador | Sim | Precisa ter a ferramenta instalada | Alto: atrito que derruba o teste de 2 min |
+
+Como julgam: leem o formulário (pitch, categoria, link, instruções, screenshots), abrem o link, conectam a conta Hevy deles e usam com os treinos deles. O vídeo de até 2 min ajuda se algo falhar na hora. Vale só o que foi submetido.
+
+O que isso exige da gente:
+
+- **Review do OAuth app antes de submeter.** Sem ela, só 10 contas conectam.
+- O app funciona com conta vazia ou com pouco histórico (estado vazio útil ou rotina inicial).
+- Instruções de teste no formato "faça X e veja Y em menos de 2 min".
+- Política de privacidade publicada, se guardarmos qualquer dado.
+
+As regras não citam TestFlight nem lojas de apps. Para nativo, perguntar no Discord.
+
 ## Formulário de inscrição (Typeform, ~7 min)
 
 Link: https://form.typeform.com/to/CEbSAyiA (via developers.hevy.com/labs). Campos:

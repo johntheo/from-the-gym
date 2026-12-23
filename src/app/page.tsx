@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { Suspense } from "react";
 import { getLifter } from "@/lib/hevy-oauth";
+import { syncLifter } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 
 const ERRORS: Record<string, string> = {
@@ -9,10 +11,13 @@ const ERRORS: Record<string, string> = {
   hevy: "Hevy didn't let us in. Try connecting again.",
 };
 
-async function Connection({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+type Params = Promise<{ error?: string; erased?: string }>;
+
+async function Connection({ searchParams }: { searchParams: Params }) {
   const lifterId = verifySession((await cookies()).get(SESSION_COOKIE)?.value);
   const lifter = lifterId ? await getLifter(lifterId) : null;
-  const error = ERRORS[(await searchParams).error ?? ""];
+  const params = await searchParams;
+  const error = ERRORS[params.error ?? ""];
 
   if (!lifter) {
     return (
@@ -22,9 +27,16 @@ async function Connection({ searchParams }: { searchParams: Promise<{ error?: st
       </>
     );
   }
+  // Sincroniza depois de responder: logo após conectar baixa o histórico; nas visitas seguintes, só os eventos.
+  // shortcut: duas abas abertas ao mesmo tempo fazem o trabalho em dobro (idempotente); trocar por fila se pesar no rate limit.
+  after(() => syncLifter(lifter.id).catch((err) => console.error("sync falhou", err)));
   return (
     <>
       <p>Connected as {lifter.username}.</p>
+      {params.erased && <p role="status">Your data was erased. Hevy is still connected.</p>}
+      <form action="/erase" method="post">
+        <button type="submit">Erase my data</button>
+      </form>
       <form action="/oauth/disconnect" method="post">
         <button type="submit">Disconnect &amp; delete everything</button>
       </form>
@@ -32,7 +44,7 @@ async function Connection({ searchParams }: { searchParams: Promise<{ error?: st
   );
 }
 
-export default function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default function Home({ searchParams }: { searchParams: Params }) {
   return (
     <main>
       <h1>From the Gym</h1>

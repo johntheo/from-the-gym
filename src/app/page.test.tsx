@@ -10,7 +10,9 @@ import { signSession } from "@/lib/session";
 
 const cookie = vi.hoisted(() => ({ value: "" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: cookie.value }) }) }));
-vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
+// connection(): resolve na request real; num prerender (Partial Prefetching) nunca resolve.
+const request = vi.hoisted(() => ({ connection: () => Promise.resolve() }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {}, connection: () => request.connection() }));
 // O Erased só preenche o aviso depois de hidratar (erased.test.tsx); aqui queremos ver o texto.
 vi.mock("./erased", () => ({ Erased: ({ children }: { children: ReactNode }) => children }));
 const { default: Home } = await import("./page");
@@ -52,6 +54,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  request.connection = () => Promise.resolve();
   await db.delete(lifters).where(like(lifters.hevyUserId, "pagetest-%"));
 });
 
@@ -133,4 +136,14 @@ describe("primeira visita (synced_at null) com a Hevy falhando", () => {
     expect(html).not.toContain("0 workouts");
     expect(html).not.toContain("Reconnect Hevy");
   });
+});
+
+it("prerender do App Shell (connection nunca resolve): não chama a Hevy, nem na primeira visita", async () => {
+  const fetch = vi.fn(async () => new Response("{}", { status: 503 }));
+  vi.stubGlobal("fetch", fetch);
+  await db.update(lifters).set({ syncedAt: null }).where(like(lifters.hevyUserId, "pagetest-%"));
+  request.connection = () => new Promise(() => {});
+  void render();
+  await new Promise((r) => setTimeout(r, 200));
+  expect(fetch).not.toHaveBeenCalled();
 });

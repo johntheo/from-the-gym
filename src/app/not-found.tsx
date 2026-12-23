@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { LockerNote } from "../../logbook-view";
+import { LockerNote } from "./logbook-view";
 
-export default function EntryNotFound() {
+export const metadata: Metadata = { title: "Not here · From the Gym" };
+
+export default function NotFound() {
   return (
     <main style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
       <h1>Not here</h1>

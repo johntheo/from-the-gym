@@ -37,26 +37,35 @@ export async function adoptZone(lifterId: string, zone: string): Promise<void> {
 }
 
 /**
+ * A page's workout start, the time its card and the feed show (noteAt). Its workout deleted in Hevy: the time it was
+ * written, on the day stored with it, so it stays on that day and never jumps to the day it was written (QA 58).
+ */
+export const pageStart = (timeZone: string) =>
+  sql<Date>`coalesce(${workouts.startTime}, (${entries.day} + (${entries.createdAt} at time zone ${timeZone})::time) at time zone ${timeZone})`.mapWith(
+    workouts.startTime,
+  );
+
+/**
  * The diary page or recado (kind "note") if it belongs to the lifter in this session cookie, or null.
  * `timeZone`: see lifterZone; `cookieZone` is the browser's tz cookie.
  */
 export async function lifterEntry(sessionCookie: string | undefined, id: string, cookieZone?: string) {
   const lifterId = verifySession(sessionCookie);
   if (!lifterId || !UUID.test(id)) return null;
+  // The feed's zone, so the page, card and file name always say the feed's day and time (QA 57).
+  const timeZone = await lifterZone(lifterId, cookieZone);
   const [entry] = await db
     .select({
       id: entries.id, kind: entries.kind, text: entries.text, character: entries.character, role: entries.role, createdAt: entries.createdAt,
       workoutId: entries.workoutId, attachedAt: entries.attachedAt, attachPendingMedia: entries.attachPendingMedia,
       // The workout's title and start: the card's meta line (noteMeta), never sent to the LLM.
-      title: sql<string | null>`${workouts.data}->>'title'`, startTime: workouts.startTime,
+      title: sql<string | null>`${workouts.data}->>'title'`, startTime: pageStart(timeZone),
     })
     .from(entries)
     .leftJoin(workouts, and(eq(workouts.lifterId, entries.lifterId), eq(workouts.id, entries.workoutId)))
     .where(and(eq(entries.id, id), eq(entries.lifterId, lifterId)))
     .limit(1);
-  if (!entry) return null;
-  // The feed's zone, so the page, card and file name always say the feed's day and time (QA 57).
-  return { ...entry, timeZone: await lifterZone(lifterId, cookieZone) };
+  return entry ? { ...entry, timeZone } : null;
 }
 
 /** Most ids one read request takes: a screenful of notes, batched by the client. */

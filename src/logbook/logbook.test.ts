@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { entries, lifters, pushSubscriptions, workouts } from "@/db/schema";
 import { lifterZone } from "@/lib/entry";
+import { noteMeta } from "@/lib/zone";
 import { emptyAccount } from "@/facts/personas/empty-account";
 import { januaryGhost } from "@/facts/personas/january-ghost";
 import { newAccount } from "@/facts/personas/new-account";
@@ -89,6 +90,16 @@ describe("diário por dia", () => {
     await db.insert(pushSubscriptions).values({ endpoint: `https://push.test/${id}`, lifterId: id, p256dh: "x", auth: "x", timeZone: "Asia/Tokyo" });
     const feed = await diaryFeed(id, await lifterZone(id, "America/Sao_Paulo"));
     expect(feed.days.map((d) => d.day)).toEqual(["2026-12-23"]);
+    await db.delete(lifters).where(eq(lifters.id, id));
+  });
+
+  it("QA 58: treino apagado na Hevy: a página fica no dia salvo, não pula para o dia em que foi escrita", async () => {
+    const id = await lateNight("America/Los_Angeles", new Date("2026-12-19T18:00:00Z"), "2026-12-19");
+    await db.update(entries).set({ createdAt: new Date("2026-12-23T19:06:00Z") }).where(eq(entries.lifterId, id));
+    await db.delete(workouts).where(eq(workouts.lifterId, id));
+    const feed = await diaryFeed(id, await lifterZone(id));
+    expect(feed.days.map((d) => d.day)).toEqual(["2026-12-19"]);
+    expect(noteMeta(feed.days[0].notes[0], "America/Los_Angeles")).toBe("Your logbook ·\u00a011:06\u00a0AM");
     await db.delete(lifters).where(eq(lifters.id, id));
   });
 });

@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { db } from "@/db";
 import { entries, lifters, workouts } from "@/db/schema";
 import { encrypt } from "@/lib/crypto";
+import { HEVY_TIMEOUT_MS } from "@/lib/hevy-oauth";
 import { HEVY_API_URL } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, signSession } from "@/lib/session";
 import { GET, POST } from "./route";
@@ -192,6 +193,22 @@ describe("POST /entries/:id/attach (the lifter confirmed)", () => {
     expect(res.status).toBe(status);
     expect((await res.json()).error).toMatch(message);
     expect(await attachedAt(id)).toBeNull();
+  }, 30_000);
+
+  it("gives up when Hevy takes the upload and never answers, and lets the lifter try again", async () => {
+    // The real timeout is HEVY_TIMEOUT_MS; shortened so the test doesn't wait 8 s.
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(50));
+    vi.stubGlobal("fetch", vi.fn((input: URL | string, init: RequestInit = {}) =>
+      new URL(input).protocol === "data:" ? realFetch(input, init) : new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal!.reason))),
+    ));
+    const id = await newEntry(owner);
+    const res = await post(id);
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toMatch(/try again/i);
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(HEVY_TIMEOUT_MS);
+    expect(await attachedAt(id)).toBeNull();
+    vi.restoreAllMocks();
   }, 30_000);
 
   it("never uploads a page with no workout, or someone else's", async () => {

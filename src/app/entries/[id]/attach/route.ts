@@ -4,7 +4,7 @@ import { cardImage } from "@/cards/card";
 import { db } from "@/db";
 import { entries } from "@/db/schema";
 import { attachOff } from "@/lib/attach";
-import { getAccessToken } from "@/lib/hevy-oauth";
+import { getAccessToken, HEVY_TIMEOUT_MS } from "@/lib/hevy-oauth";
 import { HEVY_API_URL } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 
@@ -34,10 +34,11 @@ async function ownEntry(request: NextRequest, id: string) {
   return entry ?? null;
 }
 
-// A refused refresh or a network error becomes a 502 with a message, like any other Hevy failure.
+// A refused refresh, a network error or a timeout becomes a 502 with a message, like any other Hevy failure.
 const hevy = async (lifterId: string, path: string, init: RequestInit = {}) => {
   try {
-    return await fetch(new URL(path, HEVY_API_URL), { ...init, headers: { ...init.headers, authorization: `Bearer ${await getAccessToken(lifterId)}` } });
+    const authorization = `Bearer ${await getAccessToken(lifterId)}`;
+    return await fetch(new URL(path, HEVY_API_URL), { ...init, signal: AbortSignal.timeout(HEVY_TIMEOUT_MS), headers: { ...init.headers, authorization } });
   } catch (err) {
     console.error("attach: Hevy call failed", err);
     return new Response(null, { status: 502 });

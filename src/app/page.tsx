@@ -21,6 +21,7 @@ const ERRORS: Record<string, string> = {
 type Params = Promise<{ error?: string; erased?: string }>;
 
 const RECADOS_SHOWN = 5;
+const TOKEN_WAIT_MS = 1_500;
 
 type Recado = { id: string; character: string; text: string };
 const recadoList = (rs: Recado[]) => (
@@ -70,11 +71,21 @@ async function Connection({ searchParams }: { searchParams: Params }) {
       (err: unknown) => (console.error("sync falhou", err), err),
     );
   // Right after connecting the Logbook needs the history, so the first sync blocks (under Suspense);
-  // after that only events are fetched, after responding.
+  // after that only events are fetched, and we wait at most TOKEN_WAIT_MS: long enough for a refused token
+  // to show the reconnect alert on this visit; a slow Hevy finishes after responding.
   // shortcut: duas abas abertas ao mesmo tempo fazem o trabalho em dobro (idempotente); trocar por fila se pesar no rate limit.
   let syncError: unknown = null;
-  if (lifter.syncedAt) after(sync);
-  else syncError = await sync();
+  if (lifter.syncedAt) {
+    const syncing = sync();
+    after(() => syncing);
+    const err = await Promise.race([syncing, new Promise<null>((r) => setTimeout(r, TOKEN_WAIT_MS, null))]);
+    // Only a refused token is news here; any other failure keeps showing the cache, as before.
+    if (err instanceof TokenRejected) syncError = err;
+  } else {
+    syncError = await sync();
+    // A double tap on Try again runs two first syncs and one can fail; if the other one landed, there's no error.
+    if (syncError && !(syncError instanceof TokenRejected) && (await getLifter(lifter.id))?.syncedAt) syncError = null;
+  }
   const tokenFailed = !!lifter.tokenFailedAt || syncError instanceof TokenRejected;
   after(() => markSeen(lifter.id).catch((err) => console.error("markSeen falhou", err)));
   const [logbook, inbox] = await Promise.all([ensureLogbook(lifter.id), recados(lifter.id)]);

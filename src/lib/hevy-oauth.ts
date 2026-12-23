@@ -8,6 +8,8 @@ import { env } from "./env";
 export const HEVY_AUTHORIZE_URL = "https://hevy.com/oauth/authorize";
 export const HEVY_TOKEN_URL = "https://hevy.com/api/token";
 const EXPIRY_MARGIN_MS = 60_000;
+// Every Hevy call gives up after this: a Hevy that never answers is a failed sync, not a page stuck loading.
+export const HEVY_TIMEOUT_MS = 8_000;
 
 type TokenResponse = {
   access_token: string;
@@ -31,6 +33,7 @@ export class TokenRejected extends Error {}
 async function postToken(params: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch(HEVY_TOKEN_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(HEVY_TIMEOUT_MS),
     body: new URLSearchParams({
       ...params,
       client_id: env("HEVY_CLIENT_ID"),

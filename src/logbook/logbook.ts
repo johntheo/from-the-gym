@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { castFacts, FEW_WORKOUTS, logbook } from "@/cast/casting";
 import { db } from "@/db";
 import { entries, exerciseTemplates, workouts } from "@/db/schema";
@@ -35,7 +35,8 @@ const logbookEntries = (lifterId: string) =>
   db
     .select({ id: entries.id, character: entries.character, role: entries.role, text: entries.text })
     .from(entries)
-    .where(and(eq(entries.lifterId, lifterId), eq(entries.kind, "entry")))
+    // Diary pages from the webhook carry their workoutId; a page that lands before the first visit isn't the Logbook.
+    .where(and(eq(entries.lifterId, lifterId), eq(entries.kind, "entry"), isNull(entries.workoutId)))
     .orderBy(asc(entries.createdAt), asc(entries.id))
     .limit(3);
 

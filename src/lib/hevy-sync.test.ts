@@ -6,7 +6,7 @@ import { POST as erase } from "@/app/erase/route";
 import { db } from "@/db";
 import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
 import { encrypt } from "./crypto";
-import { deleteLifter } from "./hevy-oauth";
+import { deleteLifter, HEVY_TIMEOUT_MS } from "./hevy-oauth";
 import { HEVY_API_URL, syncLifter } from "./hevy-sync";
 import { SESSION_COOKIE, signSession } from "./session";
 
@@ -135,6 +135,19 @@ describe("primeiro sync", () => {
     expect(await cachedIds()).toEqual([]);
     expect(await syncedAt()).toBeNull();
   });
+});
+
+describe("Hevy que aceita a conexão e não responde", () => {
+  it("o sync desiste no timeout e não avança o cursor (nada de primeiro sync preso)", async () => {
+    // O timeout real é HEVY_TIMEOUT_MS; aqui encurtamos para o teste não esperar 8 s.
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(50));
+    vi.stubGlobal("fetch", vi.fn((_: URL, init: RequestInit) => new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal!.reason)))));
+    await expect(syncLifter(lifterId)).rejects.toThrow(/timed out|aborted/i);
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(HEVY_TIMEOUT_MS);
+    expect(await syncedAt()).toBeNull();
+    vi.restoreAllMocks();
+  }, 2_000);
 });
 
 describe("token recusado pela API", () => {

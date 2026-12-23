@@ -17,7 +17,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!entry) return new Response("Not found", { status: 404 });
 
   return cardImage(entry, format as CardFormat, {
-    "cache-control": "private, max-age=3600",
+    // no-store: after Erase the card must be gone, not served from the browser cache.
+    "cache-control": "private, no-store",
     "content-disposition": `inline; filename="from-the-gym-${format}.png"`,
   });
 }

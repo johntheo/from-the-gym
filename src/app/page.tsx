@@ -4,11 +4,12 @@ import { after } from "next/server";
 import { Suspense } from "react";
 import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
+import { daysLeft } from "@/lib/retention";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { ensureLogbook, recados } from "@/logbook/logbook";
 import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
-import { LockerNote, Logbook, nameOf } from "./logbook-view";
+import { ErrorNote, HevyAlert, LockerNote, Logbook, LooseNote, nameOf } from "./logbook-view";
 
 const ERRORS: Record<string, string> = {
   denied: "You didn't connect Hevy. Nothing was saved.",
@@ -38,13 +39,21 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   const params = await searchParams;
   const error = ERRORS[params.error ?? ""];
 
+  const connect = (
+    <a className="tape" href="/oauth/connect">
+      Connect Hevy
+    </a>
+  );
   if (!lifter) {
     return (
       <>
-        {error && <LockerNote alert role="ex" text={error} />}
-        <p>
-          <a className="tape" href="/oauth/connect">Connect Hevy</a>
-        </p>
+        {error ? (
+          <ErrorNote id="oauth-error" title="NOT CONNECTED" text={error}>
+            {connect}
+          </ErrorNote>
+        ) : (
+          <p>{connect}</p>
+        )}
         <p>
           Not ready? <Link href="/example">Read an example diary</Link>.
         </p>
@@ -69,16 +78,29 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   return (
     <>
       {tokenFailed ? (
-        <>
-          <LockerNote alert role="ex" text="Hevy stopped letting us in. Reconnect, or everything here is deleted within 7 days." />
-          <p>
-            <a className="tape" href="/oauth/connect">Reconnect Hevy</a>
-          </p>
-        </>
+        <HevyAlert daysLeft={daysLeft(lifter.tokenFailedAt)} />
       ) : (
-        syncError && <LockerNote alert role="ex" text="I couldn't read your Hevy. Not you, them. Try again in a minute." />
+        syncError && (
+          // Loading / again reruns the first sync (synced_at is still null); without JS it's a plain link.
+          <ErrorNote id="sync-error" title="HEVY DIDN'T ANSWER" text="I couldn't read your Hevy. Not you, them. Try again in a minute.">
+            <Link className="tape" href="/" prefetch={false}>
+              Try again
+            </Link>
+          </ErrorNote>
+        )
       )}
-      {params.erased && <Erased />}
+      {params.erased && (
+        <Erased>
+          <LooseNote
+            role="forgotten"
+            text={
+              tokenFailed
+                ? "Wiped clean. Reconnect Hevy and your next workout starts a new page."
+                : "Wiped clean. Hevy is still connected, so your next workout starts a new page."
+            }
+          />
+        </Erased>
+      )}
       {/* Without the history, "0 workouts" would be a lie: the notes above say why. */}
       {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} />}
       {!logbook.workoutCount && (
@@ -103,7 +125,9 @@ async function Connection({ searchParams }: { searchParams: Params }) {
       )}
 
       <h2>Your data</h2>
-      <p className="account">Connected to Hevy as {lifter.username}.</p>
+      <p className="account">
+        {tokenFailed ? `Hevy stopped answering for ${lifter.username}.` : `Connected to Hevy as ${lifter.username}.`}
+      </p>
       <ul className="data">
         <li>
           <ConfirmDelete

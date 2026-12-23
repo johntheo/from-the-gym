@@ -106,19 +106,19 @@ a.tape:hover { transform: rotate(-1deg); }
 }
 .slip:nth-child(3n + 2) { --tilt: 2deg; width: 94%; margin-left: 6%; }
 .slip:nth-child(3n + 3) { --tilt: -0.8deg; width: 97%; }
-.slip > [aria-hidden], .slip-link > [aria-hidden] { float: left; width: 64px; height: 64px; margin: 0 var(--space-3) var(--space-1) 0; }
-.slip svg { width: 100%; height: 100%; }
+.slip > [aria-hidden], .slip-link > [aria-hidden], .note > [aria-hidden] { float: left; width: 64px; height: 64px; margin: 0 var(--space-3) var(--space-1) 0; }
+.slip svg, .note svg { width: 100%; height: 100%; }
 /* The whole bilhete is the link to its page (share and download); the global `a` rule would make it a flex row. */
 .slip .slip-link { display: flow-root; min-height: var(--tap); color: inherit; text-decoration: none; }
 .slip .slip-link:hover .who { text-decoration: underline; }
-.slip .who {
+.slip .who, .note .who {
   font: var(--text-xs) var(--font-type);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--ink-muted);
   margin: 0 0 var(--space-1);
 }
-.slip .text {
+.slip .text, .note .text {
   font: var(--hand-md) / var(--leading-ruled) var(--font-hand);
   margin: 0;
   overflow-wrap: anywhere;
@@ -135,6 +135,24 @@ a.tape:hover { transform: rotate(-1deg); }
   border-radius: 50% 44% 55% 48%;
   transform: rotate(-3deg);
 }
+
+/* A loose note on the notebook (not on the locker green): alerts and one-off notices from The Locker.
+   Doodle, name and handwriting share the .slip rules above. */
+.note {
+  display: flow-root;
+  max-width: 480px;
+  background: var(--paper);
+  color: var(--ink);
+  margin: 0 var(--space-1) var(--space-6) 0; /* the tilt pushes a corner ~3px out; keep it off the edge at 390px */
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-note);
+  transform: rotate(var(--tilt));
+}
+.note.alert { border: 2px solid var(--danger); --tilt: 1deg; }
+.note h2 { font: var(--text-md) var(--font-type); letter-spacing: 0.08em; margin: 0 0 var(--space-3); }
+.note .tape { margin-top: var(--space-4); }
+.note.small { max-width: 360px; --tilt: -1deg; }
 
 .stamp { margin: 0 0 var(--space-4); }
 

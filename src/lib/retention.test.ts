@@ -9,6 +9,10 @@ import { encrypt } from "./crypto";
 import { getAccessToken } from "./hevy-oauth";
 import { daysLeft, runRetention } from "./retention";
 
+// O cron também tenta de novo as entregas de TODOS os lifters; com os arquivos de teste rodando em paralelo no mesmo
+// banco, isso pegava a entrega do route.test do webhook no meio do teste dele. Lá ele é testado, filtrado por lifter.
+vi.mock("./deliveries", async (orig) => ({ ...(await orig<typeof import("./deliveries")>()), retryDeliveries: vi.fn(async () => ({ retried: 0, delivered: 0 })) }));
+
 const DAY = 86_400_000;
 const NOW = new Date("2027-01-10T12:00:00Z");
 const ago = (days: number) => new Date(NOW.getTime() - days * DAY);

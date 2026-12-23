@@ -6,7 +6,9 @@ import { db } from "@/db";
 import { entries, exerciseTemplates, lifters, pushSubscriptions, workouts } from "@/db/schema";
 import { extractFacts } from "@/facts/facts";
 import type { HevyExerciseTemplate, HevyWorkout } from "@/facts/hevy";
-import { leastRecent } from "@/lib/diary";
+import { dayKey, MAX_PER_DAY } from "@/lib/days";
+import { leastRecent, notesOn } from "@/lib/diary";
+import { lifterZone } from "@/lib/entry";
 import { openRouterLlm, saveWritings, write, type Llm, type Written } from "@/writer/writer";
 import { canSend, trigger, type Trigger } from "./rules";
 
@@ -76,14 +78,18 @@ const PREFER: Record<Trigger | "demo", Casting["type"][]> = {
 };
 
 /**
- * Writes one recado from the lifter's own facts, saves it in the caixa de recados and pushes it to every browser
- * they subscribed. `pushed` counts the browsers the push service accepted. Null when the history has no fact yet.
+ * Writes one recado from the lifter's own facts, saves it on today's page of the diary and pushes it to every browser
+ * they subscribed. `pushed` counts the browsers the push service accepted. Null when the history has no fact yet or
+ * today already has MAX_PER_DAY notes. `timeZone`: the lifter's (lifterZone when not given).
  */
 export async function sendRecado(
   lifterId: string,
   reason: Trigger | "demo",
   { timeZone, llm = openRouterLlm(), push = webPush }: { timeZone?: string; llm?: Llm | null; push?: Push } = {},
-): Promise<(Written & { pushed: number }) | null> {
+): Promise<(Written & { id: string; pushed: number }) | null> {
+  const zone = timeZone ?? (await lifterZone(lifterId));
+  const day = dayKey(new Date(), zone);
+  if ((await notesOn(lifterId, day)) >= MAX_PER_DAY) return null;
   const [ws, ts, past, subs] = await Promise.all([
     db.select({ data: workouts.data }).from(workouts).where(eq(workouts.lifterId, lifterId)),
     db.select({ data: exerciseTemplates.data }).from(exerciseTemplates).where(eq(exerciseTemplates.lifterId, lifterId)),
@@ -91,7 +97,7 @@ export async function sendRecado(
     db.select().from(pushSubscriptions).where(eq(pushSubscriptions.lifterId, lifterId)),
   ]);
   const templates = ts.map((t) => t.data as HevyExerciseTemplate);
-  const facts = extractFacts({ workouts: ws.map((w) => w.data as HevyWorkout), templates, now: new Date(), timeZone: timeZone ?? subs[0]?.timeZone });
+  const facts = extractFacts({ workouts: ws.map((w) => w.data as HevyWorkout), templates, now: new Date(), timeZone: zone });
   const castings = castFacts(facts, templates);
   if (!castings.length) return null;
 
@@ -99,9 +105,9 @@ export async function sendRecado(
   const casting = leastRecent(preferred.length ? preferred : castings, past.map((p) => p.type));
 
   const recado = await write(casting, facts, "note", llm);
-  await saveWritings(lifterId, [recado], { demo: reason === "demo" });
-  // The tap opens the caixa de recados (/notes).
-  const payload = { title: CAST.find((c) => c.id === casting.character)!.name, body: recado.text, url: "/notes" };
+  const [id] = await saveWritings(lifterId, [recado], { demo: reason === "demo", day });
+  // The tap opens the diary on this note: it scrolls there and counts as read.
+  const payload = { title: CAST.find((c) => c.id === casting.character)!.name, body: recado.text, url: `/#${id}` };
   const statuses = await Promise.all(
     subs.map(async (s) => {
       const status = await push({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload).catch((err) => {
@@ -122,7 +128,7 @@ export async function sendRecado(
       return status;
     }),
   );
-  return { ...recado, pushed: statuses.filter((st) => st >= 200 && st < 300).length };
+  return { ...recado, id, pushed: statuses.filter((st) => st >= 200 && st < 300).length };
 }
 
 /**

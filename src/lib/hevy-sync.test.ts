@@ -265,8 +265,10 @@ describe("Erase my data", () => {
     await db.insert(pushSubscriptions).values({ lifterId, endpoint, p256dh: "p", auth: "a", timeZone: "UTC" });
     const workoutId = `synctest-${lifterId}`;
     await db.insert(webhookDeliveries).values({ workoutId, lifterId, failedAt: new Date() });
+    await db.update(lifters).set({ timeZone: "America/Sao_Paulo" }).where(eq(lifters.id, lifterId));
 
     await erase(eraseReq(signSession(lifterId)));
+    expect((await db.select({ tz: lifters.timeZone }).from(lifters).where(eq(lifters.id, lifterId)))[0].tz).toBeNull();
     expect(await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.lifterId, lifterId))).toEqual([]);
     // The row stays (dedupe), without the lifter and with nothing to retry.
     expect(await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.workoutId, workoutId))).toMatchObject([{ lifterId: null, failedAt: null }]);

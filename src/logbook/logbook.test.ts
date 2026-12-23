@@ -1,15 +1,11 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
-import { FEW_WORKOUTS } from "@/cast/casting";
+import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
+import { entries, lifters, workouts } from "@/db/schema";
 import { emptyAccount } from "@/facts/personas/empty-account";
 import { januaryGhost } from "@/facts/personas/january-ghost";
 import { newAccount } from "@/facts/personas/new-account";
-import { lifterEntry } from "@/lib/entry";
-import { signSession } from "@/lib/session";
-import type { Llm } from "@/writer/writer";
-import { ensureLogbook, exampleLogbook, logbookCastings, withDeadline } from "./logbook";
+import { diaryFeed, exampleLogbook, FEED_DAYS, logbookCastings } from "./logbook";
 
 describe("escolha dos bilhetes", () => {
   it("0 treinos: nenhum bilhete", () => {
@@ -38,80 +34,32 @@ describe("diário de exemplo", () => {
   });
 });
 
-describe("prazo da LLM", () => {
-  it("desiste depois do prazo, e o escritor cai no texto pronto", async () => {
-    const slow: Llm = () => new Promise((r) => setTimeout(() => r("late"), 1000));
-    await expect(withDeadline(slow, Date.now() + 20)({ system: "", user: "" })).rejects.toThrow(/deadline/);
-  });
-});
-
-describe("ensureLogbook", () => {
-  it("escreve uma vez a partir do cache e depois só lê", async () => {
+describe("diário por dia", () => {
+  it("os dias mais novos com nota, máx. 3 por dia com o treino primeiro, título do treino; `more` quando há mais antigo", async () => {
     const [{ id }] = await db
       .insert(lifters)
-      .values({ hevyUserId: `logbook-${crypto.randomUUID()}`, username: "ghost", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
+      .values({ hevyUserId: `feedtest-${Date.now()}`, username: "f", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
       .returning({ id: lifters.id });
-    await db.insert(workouts).values(januaryGhost.workouts.map((w) => ({ lifterId: id, id: w.id, startTime: new Date(w.start_time), data: w })));
-    await db.insert(exerciseTemplates).values(januaryGhost.templates.map((t) => ({ lifterId: id, id: t.id, data: t })));
-
-    const first = await ensureLogbook(id, null);
-    expect(first.workoutCount).toBe(januaryGhost.workouts.length);
-    expect(first.entries).toHaveLength(3);
-
-    const again = await ensureLogbook(id, null);
-    expect(again.entries.map((e) => e.id)).toEqual(first.entries.map((e) => e.id));
-    expect(await db.select().from(entries).where(eq(entries.lifterId, id))).toHaveLength(3);
-
-    await db.delete(lifters).where(eq(lifters.id, id));
-  });
-
-  it("página do webhook antes da primeira visita: o Logbook ainda sai inteiro", async () => {
-    const [{ id }] = await db
-      .insert(lifters)
-      .values({ hevyUserId: `logbook-${crypto.randomUUID()}`, username: "ghost", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
-      .returning({ id: lifters.id });
-    await db.insert(workouts).values(januaryGhost.workouts.map((w) => ({ lifterId: id, id: w.id, startTime: new Date(w.start_time), data: w })));
-    await db.insert(entries).values({ lifterId: id, kind: "entry", fact: "longestGap", type: "longestGap", character: "the-locker", role: "noir", text: "From the webhook.", source: "fallback", workoutId: "from-webhook" });
-
-    const { entries: logbook } = await ensureLogbook(id, null);
-    expect(logbook).toHaveLength(3);
-    expect(logbook.map((e) => e.text)).not.toContain("From the webhook.");
-
-    await db.delete(lifters).where(eq(lifters.id, id));
-  });
-
-  it("Logbook de 1 a 3 treinos é reescrito quando chegam mais treinos (fica igual ao dos demais)", async () => {
-    const [{ id }] = await db
-      .insert(lifters)
-      .values({ hevyUserId: `logbook-${crypto.randomUUID()}`, username: "ghost", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
-      .returning({ id: lifters.id });
-    const rows = januaryGhost.workouts.map((w) => ({ lifterId: id, id: w.id, startTime: new Date(w.start_time), data: w }));
-    await db.insert(exerciseTemplates).values(januaryGhost.templates.map((t) => ({ lifterId: id, id: t.id, data: t })));
-    await db.insert(workouts).values(rows.slice(0, FEW_WORKOUTS));
-    const few = await ensureLogbook(id, null);
-    expect(few.entries.length).toBeGreaterThan(0);
-    expect((await ensureLogbook(id, null)).entries).toEqual(few.entries); // same history: not rewritten
-
-    await db.insert(workouts).values(rows.slice(FEW_WORKOUTS));
-    const full = await ensureLogbook(id, null);
-    expect(full.entries).toHaveLength(3);
-    // Rewritten in place: the old bilhetes keep their ids, so a shared /entries/:id link still opens.
-    expect(full.entries.slice(0, few.entries.length).map((e) => e.id)).toEqual(few.entries.map((e) => e.id));
-    vi.stubEnv("SESSION_SECRET", "session-secret-de-teste");
-    const session = signSession(id);
-    for (const e of few.entries) expect(await lifterEntry(session, e.id)).toMatchObject({ id: e.id, text: full.entries.find((f) => f.id === e.id)!.text });
-    vi.unstubAllEnvs();
-    expect(await db.select().from(entries).where(eq(entries.lifterId, id))).toHaveLength(3);
-
-    await db.delete(lifters).where(eq(lifters.id, id));
-  });
-
-  it("conta vazia: nada escrito", async () => {
-    const [{ id }] = await db
-      .insert(lifters)
-      .values({ hevyUserId: `logbook-${crypto.randomUUID()}`, username: "empty", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
-      .returning({ id: lifters.id });
-    expect(await ensureLogbook(id, null)).toEqual({ workoutCount: 0, entries: [] });
+    const now = new Date("2026-12-23T12:00:00Z");
+    await db.insert(workouts).values({ lifterId: id, id: `feed-${id}`, startTime: new Date("2026-12-23T08:00:00Z"), data: { title: "Chest Day" } });
+    const row = { lifterId: id, fact: "f", type: "t", character: "the-locker", role: "noir", text: "x", source: "fallback" } as const;
+    const at = (m: number) => new Date(now.getTime() - m * 60_000);
+    await db.insert(entries).values([
+      { ...row, kind: "note", day: "2026-12-23", createdAt: at(50) },
+      { ...row, kind: "note", day: "2026-12-23", createdAt: at(40) },
+      { ...row, kind: "note", day: "2026-12-23", createdAt: at(30) },
+      { ...row, kind: "entry", day: "2026-12-23", createdAt: at(10), workoutId: `feed-${id}` },
+      { ...row, kind: "entry", day: "2026-11-24", createdAt: at(60 * 24 * 29) },
+      { ...row, kind: "entry", day: "2026-11-23", createdAt: at(60 * 24 * 30) },
+    ]);
+    const feed = await diaryFeed(id, 2);
+    expect(feed.days.map((d) => d.day)).toEqual(["2026-12-23", "2026-11-24"]);
+    expect(feed.days[0].notes.map((n) => n.kind)).toEqual(["entry", "note", "note"]);
+    expect(feed.days[0].notes[0]).toMatchObject({ title: "Chest Day", readAt: null });
+    expect(feed.more).toBe(true);
+    expect((await diaryFeed(id, FEED_DAYS)).more).toBe(false);
     await db.delete(lifters).where(eq(lifters.id, id));
   });
 });
+
+afterAll(() => db.$client.end());

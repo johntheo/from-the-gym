@@ -5,7 +5,7 @@ import { lifterEntry } from "@/lib/entry";
 import { SESSION_COOKIE } from "@/lib/session";
 import { TZ_COOKIE } from "@/lib/zone";
 
-// GET /entries/:id/card/1x1 (Hevy) or /9x16 (stories): the saved diary page as a PNG. Only its own lifter can see it; a recado has no card.
+// GET /entries/:id/card/1x1 (Hevy) or /9x16 (stories): the saved diary page or recado as a PNG. Only its own lifter can see it.
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string; format: string }> }) {
   const { id, format } = await params;
   if (!FORMATS.includes(format as CardFormat)) return new Response("Not found", { status: 404 });

@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { trackServer } from "@/lib/analytics";
 import { connectLifter } from "@/lib/hevy-oauth";
-import { SESSION_COOKIE, STATE_COOKIE, signSession } from "@/lib/session";
+import { newVersion, SESSION_COOKIE, STATE_COOKIE, signSession } from "@/lib/session";
 
 function sameState(a: string | null, b: string | undefined) {
   if (!a || !b || a.length !== b.length) return false;
@@ -42,5 +42,6 @@ export async function GET(request: NextRequest) {
     maxAge: 60 * 60 * 24 * 365,
     path: "/",
   });
+  newVersion(res);
   return res;
 }

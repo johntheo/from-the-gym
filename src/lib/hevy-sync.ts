@@ -113,6 +113,7 @@ export async function eraseLifterData(lifterId: string): Promise<void> {
     await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.lifterId, lifterId));
     await tx.update(webhookDeliveries).set({ lifterId: null, failedAt: null }).where(eq(webhookDeliveries.lifterId, lifterId));
     // Soma a margem para o próximo since ser exatamente agora: nada de antes do erase volta.
-    await tx.update(lifters).set({ syncedAt: new Date(Date.now() + SINCE_OVERLAP_MS) }).where(eq(lifters.id, lifterId));
+    // The saved zone goes too; the diary stays "ready" so no first diary is rewritten from new workouts.
+    await tx.update(lifters).set({ syncedAt: new Date(Date.now() + SINCE_OVERLAP_MS), timeZone: null }).where(eq(lifters.id, lifterId));
   });
 }

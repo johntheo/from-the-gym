@@ -109,14 +109,14 @@ export async function deleteLifter(lifterId: string): Promise<void> {
   await db.delete(lifters).where(eq(lifters.id, lifterId));
 }
 
-/** O lifter abriu o app: adia a exclusão por inatividade (90 dias). */
-export async function markSeen(lifterId: string): Promise<void> {
-  await db.update(lifters).set({ lastSeenAt: new Date() }).where(eq(lifters.id, lifterId));
+/** A home visit: for retention, and the browser's zone (tz cookie) for pages written without a request. */
+export async function markSeen(lifterId: string, timeZone?: string): Promise<void> {
+  await db.update(lifters).set({ lastSeenAt: new Date(), ...(timeZone && { timeZone }) }).where(eq(lifters.id, lifterId));
 }
 
 export async function getLifter(lifterId: string) {
   const [l] = await db
-    .select({ id: lifters.id, username: lifters.username, syncedAt: lifters.syncedAt, tokenFailedAt: lifters.tokenFailedAt, lastSeenAt: lifters.lastSeenAt })
+    .select({ id: lifters.id, username: lifters.username, syncedAt: lifters.syncedAt, tokenFailedAt: lifters.tokenFailedAt, lastSeenAt: lifters.lastSeenAt, diaryReadyAt: lifters.diaryReadyAt, diaryStartedAt: lifters.diaryStartedAt })
     .from(lifters)
     .where(eq(lifters.id, lifterId));
   return l ?? null;

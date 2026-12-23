@@ -26,7 +26,7 @@ export default function Privacy() {
           quotes, like &ldquo;0 of 212 sets were legs&rdquo;. There is no history screen, and nobody else sees it.
         </li>
         <li>Your Hevy username and your Hevy login tokens, encrypted, so we can read your workouts.</li>
-        <li>The facts we already used, the diary entries and notes we wrote you, and your push notification settings.</li>
+        <li>The facts we already used, the diary entries and notes we wrote you (and which ones you read), your push notification settings and your time zone, so each note lands on the right day.</li>
         <li>The IDs of workouts Hevy tells us about, for {WEBHOOK_ID_DAYS} days, so we don&rsquo;t write about the same workout twice.</li>
       </ul>
       <p>

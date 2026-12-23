@@ -103,20 +103,10 @@ a.tape:hover { transform: rotate(-1deg); }
   color: var(--paper);
 }
 /* The lockup shrinks before the menu button leaves the screen (QA 42). */
-.appbar .brand { min-width: 0; flex: 0 1 auto; }
+.appbar .brand { min-width: var(--tap); flex: 0 1 auto; } /* at 160 px it still keeps a 44 px target */
+@media (max-width: 239px) { .appbar { padding-left: max(var(--space-2), env(safe-area-inset-left)); } }
 .appbar .brand img { display: block; width: 158px; max-width: 100%; height: auto; }
-/* The right padding balances the back arrow so the title centers. Below ~260px it gives way and the type shrinks, so the
-   title stays inside the bar; a word breaks before it leaves the screen. */
-.appbar .bar-title {
-  font: clamp(var(--text-xs), 100vw / 13, var(--text-md))/1.1 var(--font-type);
-  margin: 0;
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  text-align: center;
-  padding-right: clamp(0px, 100vw - 220px, var(--tap));
-}
-.appbar .menu, .appbar .back {
+.appbar .menu {
   flex: none;
   position: relative;
   justify-content: center;
@@ -128,16 +118,77 @@ a.tape:hover { transform: rotate(-1deg); }
   color: var(--paper);
   cursor: pointer;
 }
-.appbar .menu.dot::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  right: 4px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--tape);
-}
+
+.appbar .bar-actions { display: flex; align-items: center; flex: none; }
+/* Unread count on the bell: tape with ink (10.08:1), ringed in the bar colour. Bumps when it changes. */
+.appbar .bell .count { position: absolute; top: 4px; right: 0; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--tape); color: var(--ink); font: 13px/20px var(--font-type); text-align: center; box-shadow: 0 0 0 2px var(--locker-deep); }
+@media (prefers-reduced-motion: no-preference) { .appbar .bell .count { animation: bump 220ms cubic-bezier(.3,.7,.4,1); } }
+@keyframes bump { 50% { transform: scale(1.18); } }
+
+/* The diary by day: a handwritten heading per day, its notes under it. */
+.day { scroll-margin-top: calc(var(--bar) + var(--space-2)); }
+.day + .day, .day + .after { margin-top: var(--space-6); }
+.day-h { display: inline-block; position: relative; font: 400 36px/1.1 var(--font-hand); color: var(--paper); margin: var(--space-3) var(--space-1) var(--space-3); }
+.day-h svg { position: absolute; left: -2px; bottom: -2px; width: calc(100% + 8px); height: 8px; }
+.day-h svg path { fill: none; stroke: var(--chalk); stroke-width: 2; stroke-linecap: round; }
+.day.pending .day-h { color: var(--chalk); }
+.day-notes .slip { scroll-margin-top: calc(var(--bar) + var(--space-6)); animation-duration: 200ms; animation-timing-function: cubic-bezier(.3,.7,.4,1); }
+.day-notes .slip:focus-visible { outline: 3px solid var(--tape); outline-offset: 4px; }
+/* A recado: same paper, smaller drawing and type. */
+.slip.recado > [aria-hidden] { width: 52px; height: 52px; }
+.slip.recado .text { font-size: 30px; }
+/* "new": a scrap of tape on the top edge; it goes when the note is read. */
+.slip > .new[aria-hidden] { float: none; width: auto; height: auto; margin: 0; z-index: 1; }
+.slip .new { position: absolute; top: -11px; left: 18px; background: var(--tape); color: var(--ink); font: 13px/1 var(--font-type); letter-spacing: .06em; padding: 5px 10px 4px; transform: rotate(-4deg); transition: opacity 200ms ease-in, transform 200ms ease-in; }
+.slip.read-now .new { opacity: 0; transform: rotate(-4deg) translateY(-4px); }
+/* Arrived from the bell or a push: a tape outline that fades, so the eye finds it. */
+.slip.found { outline: 3px solid var(--tape); outline-offset: 4px; }
+.slip.found.faded { outline-color: transparent; transition: outline-color 600ms ease-out; }
+
+/* First login: a dashed outline where the day's note will land. */
+.ph { min-height: 170px; margin: 0 0 var(--space-6); padding: var(--space-4); border: 2px dashed var(--chalk); border-radius: var(--radius); transform: rotate(.8deg); }
+.ph .who { margin: 0; font: var(--text-sm) var(--font-type); text-transform: uppercase; letter-spacing: .08em; color: var(--chalk); }
+.ph .hand { display: block; font: 400 var(--hand-md)/1.3 var(--font-hand); color: var(--paper); margin: var(--space-2) 0 0; }
+.ph .hand.waiting { color: var(--chalk); }
+
+/* Loading: The Locker handwrites on the board (paper on green, 8.56:1). */
+.locker-load { padding: 14vh var(--space-2) 0; }
+.locker-load .tag { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-4); }
+.locker-load .mini { width: 48px; height: 48px; padding: 4px; background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow-note); transform: rotate(-3deg); }
+.locker-load .mini svg { width: 100%; height: 100%; display: block; }
+.locker-load .tag > span:last-child { color: var(--chalk); font: var(--text-xs) var(--font-type); letter-spacing: .08em; text-transform: uppercase; }
+.locker-load .phrase { min-height: 2.6em; margin: 0; font: 400 var(--hand-lg)/1.2 var(--font-hand); color: var(--paper); }
+.locker-load .sub { margin: var(--space-6) 0 0; max-width: 30ch; color: var(--chalk); font-size: var(--text-xs); }
+
+/* The handwriting: letters revealed left to right one after the other, then a pen underline. */
+.write { display: inline; transition: opacity 320ms ease-in; }
+.write.out { opacity: 0; }
+.write .w { white-space: nowrap; }
+.write .ch { display: inline-block; clip-path: inset(-35% 115% -35% -15%); animation: ink 180ms cubic-bezier(.3,.7,.4,1) var(--d) forwards; }
+@keyframes ink { to { clip-path: inset(-35% -25% -35% -15%); } }
+.write .uline { display: block; width: min(72%, 300px); height: 10px; margin-top: 2px; overflow: visible; }
+.write .uline path { fill: none; stroke: var(--chalk); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: line 480ms cubic-bezier(.65,0,.35,1) calc(var(--total) + 80ms) forwards; }
+/* opacity: the round cap would leave a dot before the line starts. */
+@keyframes line { from { opacity: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
+
+/* The bell's sheet: one row per unread note. */
+.bell-list { list-style: none; margin: 0; padding: 0; }
+.bell-row { align-items: flex-start; }
+.bell-row .mini { width: 44px; height: 44px; flex: none; margin-top: 2px; }
+.bell-row .mini svg, .quiet .mini svg { width: 100%; height: 100%; }
+.bell-row .row-text { min-width: 0; }
+.bell-row .who-line { font: var(--text-xs) var(--font-type); letter-spacing: .06em; text-transform: uppercase; }
+.bell-row .who-line span { text-transform: none; letter-spacing: 0; color: var(--ink-muted); }
+.bell-row .first { font: 28px/1.15 var(--font-hand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quiet { display: grid; justify-items: center; text-align: center; gap: var(--space-1); padding: var(--space-4) 0 var(--space-2); }
+.quiet:focus { outline: 3px solid var(--red); outline-offset: 2px; } /* red on paper, as in the prototype (07) */
+.quiet .mini { width: 52px; height: 52px; }
+.quiet p { margin: 0; }
+.quiet .said { font: var(--hand-md)/1.2 var(--font-hand); }
+.quiet .by { font: 13px var(--font-type); color: var(--ink-muted); letter-spacing: .06em; text-transform: uppercase; }
+button.plain.wide { width: 100%; justify-content: center; margin-top: var(--space-4); }
+.sheet button.row { background: none; border-left: 0; border-right: 0; border-bottom: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.sheet button.row[aria-disabled="true"] { cursor: default; color: var(--ink-muted); }
 
 /* The stack: bilhetes on the green, newest first, different widths and tilts. */
 .stack .after, .stack .lede { color: var(--paper); margin: var(--space-2) var(--space-2) var(--space-4); }
@@ -172,6 +223,12 @@ a.tape:hover { transform: rotate(-1deg); }
   margin: 0 0 var(--space-1);
 }
 .slip .who .sub, .note .who .sub { display: block; text-transform: none; letter-spacing: 0; font-size: var(--text-xs); color: var(--ink-muted); }
+/* A 44 px target from ::after, without the line itself growing and pushing the note down. */
+.slip .who a.sub { position: relative; min-height: 0; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.slip .who a.sub::after { content: ""; position: absolute; inset: -12px 0; }
+.slip .who a.sub:hover { color: var(--ink); text-decoration-color: currentColor; }
+/* At 160 px the art beside the name leaves it a letter wide: the art goes on top. */
+@media (max-width: 239px) { .slip > [aria-hidden]:not(.new), .note > [aria-hidden] { float: none; display: block; margin-bottom: var(--space-2); } }
 .slip .text, .note .text {
   font: var(--hand-md) / var(--leading-ruled) var(--font-hand);
   margin: 0;
@@ -369,7 +426,14 @@ footer a { display: inline-flex; align-items: center; justify-content: center; m
   .stack .slips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-8) var(--space-8); align-items: start; }
   .stack .slips .slip { width: 100%; margin: 0; }
   .stack .slips .slip:nth-child(3n + 2) { margin-top: var(--space-6); }
-  .stack .slips:has(> .slip:only-child) { grid-template-columns: minmax(0, 560px); }
+  /* A day is a row on the mural: the heading on the left, up to 3 notes side by side. */
+  .day { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  .day + .day { margin-top: var(--space-8); padding-top: var(--space-6); border-top: 1px dashed rgb(220 229 222 / .35); }
+  .day-h { position: sticky; top: calc(var(--bar) + var(--space-6)); font-size: 40px; white-space: nowrap; justify-self: start; }
+  .ph { max-width: 360px; }
+  .locker-load { max-width: 720px; margin: 0 auto; padding-top: 18vh; }
+  .locker-load .phrase { font-size: var(--hand-xl); }
+  .stack .slips:not(.day-notes):has(> .slip:only-child) { grid-template-columns: minmax(0, 560px); }
   /* Logged out: the example stays one centered column, as on the phone. */
   main.stack:has(.lede) { max-width: 640px; }
   main.stack:has(.lede) .slips { grid-template-columns: minmax(0, 1fr); }
@@ -384,6 +448,20 @@ footer a { display: inline-flex; align-items: center; justify-content: center; m
 
 @media (prefers-reduced-motion: reduce) {
   a.tape:hover { transform: rotate(-2deg); }
+  /* The whole phrase at once, with a fade; the line already drawn. */
+  .write .ch { animation: none; clip-path: none; }
+  .write .uline path { animation: none; stroke-dashoffset: 0; opacity: 1; }
+  .write { animation: fadein 400ms ease-out both; }
+  .slip.found.faded, .slip .new { transition: none; }
   .slip, .sheet[open] { animation: none; }
   .switch::after { transition: none; }
 }
+@keyframes fadein { from { opacity: 0; } }
+
+/* A page the client router kept from before a connect, erase or disconnect: blank until the fresh one is in (QA 50). */
+html.stale body > * {
+  visibility: hidden;
+}
+/* Get a note now's answer, right under its row; empty takes no room. */
+.row-status { margin: calc(-1 * var(--space-2)) 0 var(--space-2); }
+.row-status:empty { margin: 0; }

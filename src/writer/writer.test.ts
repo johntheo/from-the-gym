@@ -255,7 +255,7 @@ describe("banco", () => {
       .returning({ id: lifters.id });
     const facts = extractFacts(januaryGhost);
     const castings = castFacts(facts, januaryGhost.templates);
-    await saveWritings(id, [...(await writeAll(castings, facts, "entry", null)), ...(await writeAll(castings.slice(0, 1), facts, "note", null))]);
+    await saveWritings(id, [...(await writeAll(castings, facts, "entry", null)), ...(await writeAll(castings.slice(0, 1), facts, "note", null))], { day: "2026-12-23" });
 
     const rows = await db.select().from(entries).where(eq(entries.lifterId, id));
     expect(rows).toHaveLength(castings.length + 1);

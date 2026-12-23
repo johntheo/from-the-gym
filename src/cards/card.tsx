@@ -4,17 +4,21 @@ import { ImageResponse } from "next/og";
 import { CAST, type CharacterId, type Role, characterSvg } from "@/cast/art";
 
 // Página do diário as an image (Satori): 1:1 for Hevy (it shrinks everything to fit 800x800), 9:16 for stories.
-// Caderno do armário (docs/SPEC.md#visual): ruled paper, red margin, Reenie Beanie + Special Elite, circled number, masking tape.
+// Caderno do armário (docs/SPEC.md#visual, tokens from docs/brand/ui-identity.md): a ruled paper note on the locker green,
+// red margin, Reenie Beanie for the character, Special Elite for the rest, the number circled in red, masking tape.
 
 export const FORMATS = ["1x1", "9x16"] as const;
 export type CardFormat = (typeof FORMATS)[number];
 export type CardEntry = { text: string; character: string; role: string; createdAt: Date };
 
-const INK = "#1d2a4a";
-const RED = "#c8321e";
-const PAPER = "#f4efe3";
-const RULE = "#9fb6d6";
-const MARGIN = "#e39a9a";
+const INK = "#1D2A4A";
+const INK_MUTED = "#4A5468";
+const PAPER = "#F6F0E1";
+const LOCKER = "#2E4A3B";
+const RED = "#C8321E";
+const RULE = "#D8CDB4";
+const SHADOW_NOTE = "0 1px 0 rgba(0,0,0,0.15), 0 6px 14px -6px rgba(0,0,0,0.45)";
+const BORDER = 36; // locker green around the note
 export const FOOTER = "From the Gym · What does your gym think?";
 
 const LAYOUT = {
@@ -63,18 +67,26 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
 
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: PAPER, color: INK }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", padding: BORDER, background: LOCKER }}>
+      <div
+        style={{
+          width: "100%", height: "100%", display: "flex", position: "relative", overflow: "hidden",
+          background: PAPER, color: INK, borderRadius: 2, boxShadow: SHADOW_NOTE, transform: "rotate(-0.8deg)",
+        }}
+      >
         {rules.map((y) => (
           <div key={y} style={{ position: "absolute", left: 0, right: 0, top: y, height: 2, background: RULE }} />
         ))}
-        <div style={{ position: "absolute", left: MARGIN_X - 24, top: 0, bottom: 0, width: 3, background: MARGIN }} />
+        <div style={{ position: "absolute", left: MARGIN_X - 24, top: 0, bottom: 0, width: 2, background: RED }} />
 
         <div style={{ position: "absolute", left: MARGIN_X, right: 60, top: L.top, display: "flex", alignItems: "center", gap: 36 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
           <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={L.art} height={L.art} alt="" />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{date(entry.createdAt)}</div>
-            <div style={{ fontFamily: "Special Elite", fontSize: L.name, marginTop: 10 }}>{`— ${character?.name ?? entry.character}`}</div>
+            <div style={{ fontFamily: "Special Elite", fontSize: L.name, marginTop: 12, color: INK_MUTED, letterSpacing: "0.08em" }}>
+              {(character?.name ?? entry.character).toUpperCase()}
+            </div>
           </div>
         </div>
 
@@ -106,18 +118,19 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
 
         <div
           style={{
-            position: "absolute", left: 0, right: 0, bottom: Math.round(L.height * 0.045), display: "flex", justifyContent: "center",
+            position: "absolute", left: 0, right: 0, bottom: Math.round(L.height * 0.035), display: "flex", justifyContent: "center",
           }}
         >
           <div
             style={{
               display: "flex", background: "#e9dcae", color: "#3a3424", padding: "14px 34px", transform: "rotate(-1.5deg)",
-              fontFamily: "Special Elite", fontSize: L.tape, boxShadow: "0 2px 4px rgba(0,0,0,0.2)",
+              fontFamily: "Special Elite", fontSize: L.tape, borderRadius: 2, boxShadow: SHADOW_NOTE,
             }}
           >
             {FOOTER}
           </div>
         </div>
+      </div>
       </div>
     ),
     { width: L.width, height: L.height, fonts: await loadFonts(), headers },

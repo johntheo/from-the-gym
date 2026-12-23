@@ -1,4 +1,4 @@
-/* Masking-tape labels from the caderno do armário (docs/SPEC.md#visual). */
+/* Paper slips from the caderno do armário: tokens from docs/brand/ui-identity.md (no globals.css yet, #36 adds it). */
 .actions {
   display: flex;
   flex-direction: column;
@@ -10,53 +10,55 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
+  gap: 8px 16px;
 }
 
 .label {
   min-width: 12ch;
-  font-size: 15px;
+  font-size: 16px;
+  color: #4a5468;
 }
 
-.tape {
+.slip {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 16px;
   border: 0;
-  background: #e9dcae;
-  color: #3a3424;
+  border-radius: 2px;
+  background: #f6f0e1;
+  color: #1d2a4a;
   font: inherit;
   font-size: 16px;
   text-decoration: none;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  transform: rotate(-1deg);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.15), 0 6px 14px -6px rgb(0 0 0 / 0.45);
+  transform: rotate(-1.5deg);
   cursor: pointer;
 }
 
-.tape + .tape {
+.slip + .slip {
   transform: rotate(1.2deg);
 }
 
-.tape:hover {
-  background: #e2d29b;
+.slip:hover {
+  text-decoration: underline;
 }
 
-.tape:focus-visible {
-  outline: 3px solid #c8321e;
+.slip:focus-visible {
+  outline: 2px solid #1d2a4a;
   outline-offset: 3px;
 }
 
 .error {
   margin: 0;
   min-height: 1.4em;
-  color: #c8321e;
   font-size: 14px;
+  color: #4a5468;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tape,
-  .tape + .tape {
+  .slip,
+  .slip + .slip {
     transform: none;
   }
 }

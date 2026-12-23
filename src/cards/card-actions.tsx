@@ -37,10 +37,10 @@ export function CardActions({ entryId, formats = ["1x1", "9x16"] }: { entryId: s
         return (
           <div key={format} className={styles.row} role="group" aria-label={LABELS[format]}>
             <span className={styles.label}>{LABELS[format]}</span>
-            <a className={styles.tape} href={url} download={name}>
+            <a className={styles.slip} href={url} download={name}>
               Download
             </a>
-            <button type="button" className={styles.tape} onClick={() => share(url, name)}>
+            <button type="button" className={styles.slip} onClick={() => share(url, name)}>
               Share
             </button>
           </div>

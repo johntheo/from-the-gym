@@ -33,7 +33,9 @@ export default function EntryPage({ params }: { params: Params }) {
       <Suspense>
         <Entry params={params} />
       </Suspense>
-      <Link href="/">Back</Link>
+      <Link href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, alignSelf: "flex-start", color: "#1D2A4A" }}>
+        Back
+      </Link>
     </main>
   );
 }

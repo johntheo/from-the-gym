@@ -21,7 +21,7 @@ const RULE = "#D8CDB4";
 const TAPE = "#E9D9A6"; // --tape (#58)
 const SHADOW_NOTE = "0 1px 0 rgba(0,0,0,0.15), 0 6px 14px -6px rgba(0,0,0,0.45)";
 export const TAPE_TEXT = "What does your gym think?";
-const LOGO_RATIO = 365.96 / 92; // viewBox of brand/logo-lockup-horizontal-on-dark.svg
+const LOGO_RATIO = 381.96 / 92; // viewBox of brand/logo-lockup-horizontal-on-dark.svg
 
 // Everything in card pixels. The note is the paper; the locker green shows around it and holds the logo.
 // 1:1: text stays ≥150px from the sides, so Instagram's 3:4 profile grid doesn't crop it.

@@ -4,11 +4,12 @@ import { after } from "next/server";
 import { Suspense } from "react";
 import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
+import { daysLeft } from "@/lib/retention";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { ensureLogbook, recados } from "@/logbook/logbook";
 import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
-import { LockerNote, Logbook, nameOf } from "./logbook-view";
+import { HevyAlert, LockerNote, Logbook, LooseNote, nameOf } from "./logbook-view";
 
 const ERRORS: Record<string, string> = {
   denied: "You didn't connect Hevy. Nothing was saved.",
@@ -69,16 +70,15 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   return (
     <>
       {tokenFailed ? (
-        <>
-          <LockerNote alert role="ex" text="Hevy stopped letting us in. Reconnect, or everything here is deleted within 7 days." />
-          <p>
-            <a className="tape" href="/oauth/connect">Reconnect Hevy</a>
-          </p>
-        </>
+        <HevyAlert daysLeft={daysLeft(lifter.tokenFailedAt)} />
       ) : (
         syncError && <LockerNote alert role="ex" text="I couldn't read your Hevy. Not you, them. Try again in a minute." />
       )}
-      {params.erased && <Erased />}
+      {params.erased && (
+        <Erased>
+          <LooseNote role="forgotten" text="Wiped clean. Hevy is still connected, so your next workout starts a new page." />
+        </Erased>
+      )}
       {/* Without the history, "0 workouts" would be a lie: the notes above say why. */}
       {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} />}
       {!logbook.workoutCount && (
@@ -103,7 +103,9 @@ async function Connection({ searchParams }: { searchParams: Params }) {
       )}
 
       <h2>Your data</h2>
-      <p className="account">Connected to Hevy as {lifter.username}.</p>
+      <p className="account">
+        {tokenFailed ? `Hevy stopped answering for ${lifter.username}.` : `Connected to Hevy as ${lifter.username}.`}
+      </p>
       <ul className="data">
         <li>
           <ConfirmDelete

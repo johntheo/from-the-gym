@@ -19,10 +19,9 @@ function Circled({ text }: { text: string }) {
   );
 }
 
-/** One bilhete: the character's doodle (our own rough.js SVG, no user input), who wrote it, and the entry.
- * A saved entry (with id) links to its page, where the card is downloaded and shared. */
-function Bilhete({ id, character, role, text }: Slip) {
-  const body = (
+/** The character's doodle (our own rough.js SVG, no user input), who wrote it, and the entry. */
+function SlipBody({ character, role, text }: Slip) {
+  return (
     <>
       <span aria-hidden dangerouslySetInnerHTML={{ __html: characterSvg(character as CharacterId, role as Role) }} />
       <p className="who">{nameOf(character)}</p>
@@ -31,16 +30,47 @@ function Bilhete({ id, character, role, text }: Slip) {
       </p>
     </>
   );
+}
+
+/** One bilhete pinned to the Logbook board. A saved entry (with id) links to its page, where the card is downloaded and shared. */
+function Bilhete(slip: Slip) {
   return (
     <li className="slip">
-      {id ? (
-        <Link className="slip-link" href={`/entries/${id}`}>
-          {body}
+      {slip.id ? (
+        <Link className="slip-link" href={`/entries/${slip.id}`}>
+          <SlipBody {...slip} />
         </Link>
       ) : (
-        body
+        <SlipBody {...slip} />
       )}
     </li>
+  );
+}
+
+/** A loose note from The Locker on the notebook, outside the board (one-off notices). */
+export function LooseNote({ role, text }: { role: Role; text: string }) {
+  return (
+    <div className="note small">
+      <SlipBody character="the-locker" role={role} text={text} />
+    </div>
+  );
+}
+
+/**
+ * Hevy refused the token. A region, not role="alert": it's in the server HTML, so a live
+ * region wouldn't be announced on load. It comes first in the page, and so does its button in the Tab order.
+ */
+export function HevyAlert({ daysLeft }: { daysLeft: number }) {
+  return (
+    <section className="note alert" role="region" aria-labelledby="hevy-alert">
+      <h2 id="hevy-alert">HEVY DISCONNECTED</h2>
+      <SlipBody
+        character="the-locker"
+        role="needy"
+        text={`Hevy stopped letting us in. Reconnect, or everything here is deleted within ${daysLeft} ${daysLeft === 1 ? "day" : "days"}.`}
+      />
+      <a className="tape" href="/oauth/connect">Reconnect Hevy</a>
+    </section>
   );
 }
 

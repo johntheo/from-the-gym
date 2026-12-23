@@ -64,11 +64,21 @@ it("token ok: Connected, sem aviso de reconectar", async () => {
   expect(html).not.toContain('role="alert"');
 });
 
-it("token recusado: avisa para reconectar", async () => {
-  await db.update(lifters).set({ tokenFailedAt: new Date() }).where(like(lifters.hevyUserId, "pagetest-%"));
+it("token recusado: bilhete com título e botão, primeiro na página, e conta os dias que faltam", async () => {
+  await db
+    .update(lifters)
+    .set({ tokenFailedAt: new Date(Date.now() - 5 * 86_400_000) })
+    .where(like(lifters.hevyUserId, "pagetest-%"));
   const html = await render();
-  expect(html).toMatch(/role="alert".*Hevy stopped letting us in/);
-  expect(html).toContain('href="/oauth/connect"');
+  const alert = html.match(/<section class="note alert" role="region" aria-labelledby="hevy-alert">.*?<\/section>/)?.[0] ?? "";
+  expect(alert).toContain('<h2 id="hevy-alert">HEVY DISCONNECTED</h2>');
+  expect(alert).toContain("deleted within <span class=\"circ\">2</span> days");
+  expect(alert).toContain('<a class="tape" href="/oauth/connect">Reconnect Hevy</a>');
+  // Nada focável antes do botão de reconectar.
+  expect(html.slice(0, html.indexOf(alert))).not.toMatch(/<(a|button|summary|input)\b/);
+  expect(html).not.toContain('role="alert"');
+  expect(html).toContain("Hevy stopped answering for jane_lifts.");
+  expect(html).not.toContain("Connected to Hevy as");
 });
 
 it("sem sessão: Connect Hevy", async () => {

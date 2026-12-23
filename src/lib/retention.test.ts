@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { lifters, webhookDeliveries, workouts } from "@/db/schema";
 import { encrypt } from "./crypto";
 import { getAccessToken } from "./hevy-oauth";
-import { runRetention } from "./retention";
+import { daysLeft, runRetention } from "./retention";
 
 const DAY = 86_400_000;
 const NOW = new Date("2027-01-10T12:00:00Z");
@@ -135,5 +135,18 @@ describe("GET /cron/retention", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ lifters: expect.any(Number), webhookIds: expect.any(Number) });
     expect(await exists(stale)).toBe(false);
+  });
+});
+
+describe("daysLeft", () => {
+  const now = new Date("2026-12-20T12:00:00Z");
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  it("conta os dias até a retenção apagar, sem passar de 7 nem cair abaixo de 1", () => {
+    expect(daysLeft(null, now)).toBe(7);
+    expect(daysLeft(ago(0), now)).toBe(7);
+    expect(daysLeft(ago(0.5), now)).toBe(7);
+    expect(daysLeft(ago(5), now)).toBe(2);
+    expect(daysLeft(ago(6.9), now)).toBe(1);
+    expect(daysLeft(ago(9), now)).toBe(1);
   });
 });

@@ -6,7 +6,7 @@ import { CardActions } from "@/cards/card-actions";
 import { attachOff } from "@/lib/attach";
 import { lifterEntry } from "@/lib/entry";
 import { SESSION_COOKIE } from "@/lib/session";
-import { dayOf, TZ_COOKIE } from "@/lib/zone";
+import { dayOf, noteAt, TZ_COOKIE } from "@/lib/zone";
 import { exerciseName } from "@/facts/facts";
 import { AppBar } from "../../app-bar";
 import { ZoneCheck } from "../../zone-check";
@@ -22,7 +22,7 @@ const findEntry = cache(async (id: string) => {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const entry = await findEntry((await params).id);
-  return { title: entry ? `${entry.kind === "note" ? "Note" : "Page"} from ${dayOf(entry.createdAt, entry.timeZone)} · From the Gym` : "Not here · From the Gym" };
+  return { title: entry ? `${entry.kind === "note" ? "Note" : "Page"} from ${dayOf(noteAt(entry), entry.timeZone)} · From the Gym` : "Not here · From the Gym" };
 }
 
 // The card is a 1:1 PNG: paper-and-locker placeholder of the same shape while it renders.
@@ -37,12 +37,12 @@ async function Entry({ params }: { params: Params }) {
   return (
     <>
       <ZoneCheck zone={entry.timeZone} cookie={cookieZone} />
-      <h1 className="entry-h">{entry.kind === "note" ? "Note" : "Page"} from {dayOf(entry.createdAt, entry.timeZone)}</h1>
+      <h1 className="entry-h">{entry.kind === "note" ? "Note" : "Page"} from {dayOf(noteAt(entry), entry.timeZone)}</h1>
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-lifter PNG route; next/image would proxy and cache it */}
       <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${exerciseName(entry.text)}`} style={cardBox} />
       <div className="note">
         {/* A recado has no workout: no Hevy row. */}
-        <CardActions entryId={entry.id} createdAt={entry.createdAt} attachToHevy={entry.kind === "entry" ? { off: attachOff(entry), added: !!entry.attachedAt && entry.attachPendingMedia === null, workoutId: entry.workoutId } : undefined} />
+        <CardActions entryId={entry.id} createdAt={noteAt(entry)} attachToHevy={entry.kind === "entry" ? { off: attachOff(entry), added: !!entry.attachedAt && entry.attachPendingMedia === null, workoutId: entry.workoutId } : undefined} />
       </div>
     </>
   );

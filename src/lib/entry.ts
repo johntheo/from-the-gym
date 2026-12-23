@@ -47,9 +47,12 @@ export async function lifterEntry(sessionCookie: string | undefined, id: string,
     .select({
       id: entries.id, kind: entries.kind, text: entries.text, character: entries.character, role: entries.role, createdAt: entries.createdAt,
       workoutId: entries.workoutId, attachedAt: entries.attachedAt, attachPendingMedia: entries.attachPendingMedia,
+      // The workout's title and start: the card's meta line (noteMeta), never sent to the LLM.
+      title: sql<string | null>`${workouts.data}->>'title'`, startTime: workouts.startTime,
       pushZone: pushZone(lifterId),
     })
     .from(entries)
+    .leftJoin(workouts, and(eq(workouts.lifterId, entries.lifterId), eq(workouts.id, entries.workoutId)))
     .where(and(eq(entries.id, id), eq(entries.lifterId, lifterId)))
     .limit(1);
   if (!entry) return null;

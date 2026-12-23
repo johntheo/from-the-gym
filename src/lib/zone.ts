@@ -22,6 +22,22 @@ export const dayOf = (d: Date, timeZone?: string) => d.toLocaleDateString("en-US
 export const dayLabel = (d: Date, timeZone?: string) =>
   d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: validZone(timeZone) });
 
+/** What a note is about: a workout page carries its workout's title and start, a recado (kind "note") only when it was left. */
+export type Timed = { kind?: "entry" | "note"; title?: string | null; startTime?: Date | null; createdAt: Date };
+
+/** When the note's event happened: the workout's start for its page, else when the note was left. Never "now". */
+export const noteAt = (n: Timed) => (n.kind === "note" ? n.createdAt : (n.startTime ?? n.createdAt));
+
+// "7:40 PM" never splits from its dot or its PM, on any width.
+const time = (d: Date, timeZone: string) =>
+  d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: validZone(timeZone) }).replace(/\s/g, "\u00a0");
+
+/** "Chest Day · 7:40 PM" (the dot goes with the time when it wraps) for a workout's page, "Left in your locker · 9:12 PM" for a recado. The feed's and the card's. */
+export function noteMeta(n: Timed, timeZone: string) {
+  if (n.kind === "note") return `Left in your locker ·\u00a0${time(n.createdAt, timeZone)}`;
+  return `${n.title || "Your logbook"} ·\u00a0${time(noteAt(n), timeZone)}`;
+}
+
 /** Writes the browser's zone into TZ_COOKIE; inlined in layout.tsx so it runs before any page reads it. */
 export const TZ_SCRIPT = `try{document.cookie="${TZ_COOKIE}="+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)+";path=/;max-age=31536000;samesite=lax"}catch(e){}`;
 

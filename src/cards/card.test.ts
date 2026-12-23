@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENTRY_MAX_CHARS, ENTRY_MAX_WORDS } from "@/writer/writer";
-import { dayLabel, dayOf } from "@/lib/zone";
+import { dayLabel, dayOf, noteAt, noteMeta } from "@/lib/zone";
 import { LAYOUT, MIN_SIZE, NOTE, cardImage, entryFontSize, noteLayout, splitForCircle, textBottom } from "./card";
 
 // Old pages (before ENTRY_MAX_CHARS): 45 words, long ones.
@@ -28,6 +28,24 @@ describe("date on the card and the page", () => {
   it("the bilhete shows the same day as the card", () => {
     expect(dayLabel(lateNight, "America/Sao_Paulo")).toBe("Tue, Dec 22");
     expect(dayLabel(lateNight, "Mars/Olympus")).toBe("Wed, Dec 23");
+  });
+});
+
+describe("the card's meta line: the feed's, the event's time, never the day the card was made", () => {
+  const madeToday = new Date("2026-12-23T18:00:00Z");
+  it("an old workout's page shows its workout and start time", () => {
+    const page = { kind: "entry" as const, title: "Chest Day", startTime: new Date("2026-12-09T15:00:00Z"), createdAt: madeToday };
+    expect(noteMeta(page, "UTC")).toBe("Chest Day ·\u00a03:00\u00a0PM");
+    expect(noteAt(page)).toEqual(page.startTime);
+  });
+  it("a recado shows only when it was left", () => {
+    expect(noteMeta({ kind: "note", createdAt: new Date("2026-12-09T21:12:00Z") }, "UTC")).toBe("Left in your locker ·\u00a09:12\u00a0PM");
+  });
+  it("Los Angeles near midnight: the lifter's hour, not UTC's", () => {
+    // 07:55 UTC on Dec 10 is 11:55 PM on Dec 9 in LA.
+    const late = { kind: "entry" as const, title: "Leg Day", startTime: new Date("2026-12-10T07:55:00Z"), createdAt: madeToday };
+    expect(noteMeta(late, "America/Los_Angeles")).toBe("Leg Day ·\u00a011:55\u00a0PM");
+    expect(noteMeta(late, "Mars/Olympus")).toBe("Leg Day ·\u00a07:55\u00a0AM");
   });
 });
 

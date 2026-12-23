@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { CAST, type CharacterId, type Role, characterSvg } from "@/cast/art";
 import { exerciseName } from "@/facts/facts";
-import { dayOf } from "@/lib/zone";
+import { noteMeta, type Timed } from "@/lib/zone";
 
 // Página do diário as an image (Satori): 1:1 for Hevy (it shrinks everything to fit 800x800), 9:16 for stories.
 // Caderno do armário (docs/SPEC.md#visual, tokens from docs/brand/ui-identity.md): a ruled paper note on the locker green,
@@ -12,7 +12,8 @@ import { dayOf } from "@/lib/zone";
 export const FORMATS = ["1x1", "9x16"] as const;
 export type CardFormat = (typeof FORMATS)[number];
 /** `kind` "note": a recado's card, a slip taped to the locker with a NOTE stamp instead of a ruled diary page. */
-export type CardEntry = { kind?: "entry" | "note"; text: string; character: string; role: string; createdAt: Date; timeZone?: string };
+// No date on the card (it read as the day it was made): noteMeta's line instead, the event's time in the lifter's zone.
+export type CardEntry = Timed & { text: string; character: string; role: string; timeZone?: string };
 
 // Tokens from docs/brand/ui-identity.md (Satori can't read CSS variables, so the values are repeated here).
 const INK = "#1D2A4A";
@@ -206,8 +207,6 @@ async function noteImage(entry: CardEntry, format: CardFormat, headers?: Headers
   const rulesTop = NOTE.pad + NOTE.head;
   const character = CAST.find((c) => c.id === entry.character);
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
-  // "LEFT DEC 23": the day it was left, in the lifter's zone.
-  const left = entry.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: entry.timeZone ?? "UTC" }).toUpperCase();
 
   return new ImageResponse(
     (
@@ -232,14 +231,13 @@ async function noteImage(entry: CardEntry, format: CardFormat, headers?: Headers
             }}
           >
             <div style={{ fontSize: 52, lineHeight: 1, letterSpacing: "0.28em", marginRight: "-0.28em" }}>NOTE</div>
-            <div style={{ fontSize: 22, letterSpacing: "0.14em", marginTop: 4 }}>{`LEFT ${left}`}</div>
           </div>
           <div style={{ position: "absolute", left: NOTE.pad, top: NOTE.pad, display: "flex", alignItems: "center", gap: 26 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
             <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={NOTE.art} height={NOTE.art} alt="" />
             <div style={{ display: "flex", flexDirection: "column" }}>
               <div style={{ fontFamily: "Special Elite", fontSize: 38, letterSpacing: "0.08em", color: INK_MUTED }}>{(character?.name ?? entry.character).toUpperCase()}</div>
-              <div style={{ fontFamily: "Special Elite", fontSize: 26, marginTop: 6, color: INK_MUTED }}>Left in your locker</div>
+              <div style={{ fontFamily: "Special Elite", fontSize: 26, marginTop: 6, color: INK_MUTED }}>{noteMeta(entry, entry.timeZone ?? "UTC")}</div>
             </div>
           </div>
           {/* Line height = rule gap, each baseline on its rule. */}
@@ -288,7 +286,7 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
           <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={L.art} height={L.art} alt="" />
           <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{dayOf(entry.createdAt, entry.timeZone)}</div>
+            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{noteMeta(entry, entry.timeZone ?? "UTC")}</div>
             <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
               {(character?.name ?? entry.character).toUpperCase()}
             </div>

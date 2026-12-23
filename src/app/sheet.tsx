@@ -16,7 +16,7 @@ export function Sheet({ title, label, buttonClass, button, lazy, event, children
   const heading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState(false);
   const id = useId();
-  // How it's closing: Back already popped our history entry; a link click leaves it behind for the new page to push over.
+  // How it's closing: Back already popped our history entry; a link click leaves it behind, and the menu's <Link replace> swaps it for the new page.
   const closing = useRef<"back" | "link" | null>(null);
   const pathname = usePathname();
 
@@ -69,7 +69,8 @@ export function Sheet({ title, label, buttonClass, button, lazy, event, children
           if (!leaving) trigger.current?.focus();
         }}
         onClick={(e) => {
-          if ((e.target as Element).closest("a[href]")) closing.current = "link";
+          // A download stays on the page, so the sheet stays open (the share sheet's card downloads).
+          if ((e.target as Element).closest("a[href]:not([download])")) closing.current = "link";
           if (e.target === e.currentTarget || closing.current === "link") dialog.current?.close();
         }}
       >

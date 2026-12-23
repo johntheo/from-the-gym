@@ -14,6 +14,8 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: co
 const request = vi.hoisted(() => ({ connection: () => Promise.resolve() }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {}, connection: () => request.connection() }));
 // O Erased só preenche o aviso depois de hidratar (erased.test.tsx); aqui queremos ver o texto.
+// RecadoButtons (client) shows up once there's a Logbook; outside the app router useRouter throws.
+vi.mock("next/navigation", async (orig) => ({ ...(await orig<typeof import("next/navigation")>()), useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("./erased", () => ({ Erased: ({ children }: { children: ReactNode }) => children }));
 const { default: Home } = await import("./page");
 
@@ -41,6 +43,8 @@ const findByText = (node: ReactNode, text: string): ReactElement | undefined => 
 
 let lifterId: string;
 /** Só o <main>: a folha do menu (um <dialog> fechado) também está no HTML. */
+// A workout with no exercises: no facts, so the Logbook keeps the bilhetes the test wrote.
+const bare = { id: "w1", title: "", start_time: "2026-11-01T12:00:00Z", end_time: "2026-11-01T13:00:00Z", exercises: [] };
 const main = (html: string) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 const entry = (fields: Partial<typeof entries.$inferInsert> = {}) =>
   db.insert(entries).values({ lifterId, kind: "entry", fact: "f", type: "t", character: "the-barbell", role: "noir", text: "100 kg for 5.", source: "fallback", ...fields });
@@ -150,7 +154,7 @@ it("sem sessão: o menu traz Connect Hevy, o exemplo e Privacy, e diz que não �
 
 describe("logado, com páginas", () => {
   it("a barra e o primeiro bilhete, sem título nem texto no meio; cada bilhete tem Share e não é link", async () => {
-    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: {} });
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
     await entry({ createdAt: new Date("2026-11-30T12:00:00Z") });
     await entry({ character: "the-flat-bench", createdAt: new Date("2026-11-23T12:00:00Z") });
     const html = await render();
@@ -163,6 +167,31 @@ describe("logado, com páginas", () => {
     // Written together on the first visit: the day they were written isn't a workout's day.
     expect(m.match(/Your first page/g)).toHaveLength(2);
     expect(m).not.toContain("Mon, Nov 30");
+  });
+
+  it("páginas do webhook na mesma pilha: a mais nova primeiro, com a data; o trio \"Your first page\" no fim", async () => {
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
+    await entry({ text: "First trio.", createdAt: new Date("2026-11-01T12:00:00Z") });
+    await entry({ text: "Older page.", workoutId: "w-a", createdAt: new Date("2026-11-20T12:00:00Z") });
+    await entry({ text: "Newest page.", workoutId: "w-b", createdAt: new Date("2026-11-30T23:30:00Z") });
+    const m = main(await render());
+    const at = (t: string) => m.indexOf(t);
+    expect(at("Newest page.")).toBeGreaterThan(-1);
+    expect(at("Newest page.")).toBeLessThan(at("Older page."));
+    expect(at("Older page.")).toBeLessThan(at("Your first page"));
+    // A <time> the browser rewrites in the lifter's zone (the server says UTC).
+    expect(m).toContain('<time dateTime="2026-11-30T23:30:00.000Z">Mon, Nov 30</time>');
+    expect(m.match(/<time /g)).toHaveLength(2); // one date per page; the trio says "Your first page"
+    expect(m).not.toContain("newest pages");
+  });
+
+  it("mais de 12 páginas: mostra as 12 mais novas e diz isso", async () => {
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
+    for (let i = 0; i < 13; i++) await entry({ text: `Page ${String.fromCharCode(65 + i)}.`, workoutId: `w-${i}`, createdAt: new Date(Date.UTC(2026, 10, 1 + i)) });
+    const m = main(await render());
+    expect(m).toContain("Showing your 12 newest pages.");
+    expect(m).toContain("Page M.");
+    expect(m).not.toContain("Page A.");
   });
 
   it("o menu tem recados, textos, dados, Privacy, Erase e Disconnect; nada disso fica na página", async () => {

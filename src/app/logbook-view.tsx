@@ -3,10 +3,11 @@ import { CardActions, PlaneIcon } from "@/cards/card-actions";
 import { CAST, characterSvg, type CharacterId, type Role } from "@/cast/art";
 import { FEW_WORKOUTS } from "@/cast/casting";
 import type { ReactNode } from "react";
+import { LocalDay } from "./local-day";
 import { Sheet } from "./sheet";
 
 /** `sub`: the line under the name; a saved page shows its date there. */
-type Slip = { id?: string; character: string; role: string; text: string; createdAt?: Date; sub?: string };
+type Slip = { id?: string; character: string; role: string; text: string; createdAt?: Date; sub?: ReactNode };
 
 export const nameOf = (id: string) => CAST.find((c) => c.id === id)?.name ?? id;
 
@@ -53,7 +54,7 @@ function Bilhete({ stamp, ...slip }: Slip & { stamp?: string }) {
       {slip.id && slip.createdAt && (
         <div className="slip-foot">
           <Sheet title="Send this page" label={`Share ${name}'s page`} buttonClass="share-link" button={<><PlaneIcon /><span>Share</span></>} lazy event="share_open">
-            <CardActions entryId={slip.id} caption={`${name} · ${slip.sub ?? dayLabel(slip.createdAt)}`} />
+            <CardActions entryId={slip.id} createdAt={slip.createdAt} caption={<>{name} · {slip.sub ?? dayLabel(slip.createdAt)}</>} />
           </Sheet>
         </div>
       )}
@@ -146,8 +147,12 @@ export function ExampleStack({ entries, after }: { entries: Slip[]; after?: Reac
   );
 }
 
-/** The Logbook: bilhetes stacked on the locker green. 0 workouts: the joke about nothing; 1–3: the few bilhetes plus a nudge. */
-export function Logbook({ entries, workoutCount }: { entries: Slip[]; workoutCount: number }) {
+/**
+ * The Logbook: bilhetes stacked on the locker green. Pages from workouts (webhook) on top, newest first, each with its
+ * day in the lifter's zone; the first trio ("Your first page") at the end. 0 workouts: the joke about nothing; 1–3: a nudge.
+ * `pagesTotal`: how many pages exist, when only the newest are passed.
+ */
+export function Logbook({ entries, workoutCount, pages = [], pagesTotal = pages.length }: { entries: Slip[]; workoutCount: number; pages?: Slip[]; pagesTotal?: number }) {
   if (!workoutCount) {
     return (
       <section aria-labelledby="logbook">
@@ -169,7 +174,15 @@ export function Logbook({ entries, workoutCount }: { entries: Slip[]; workoutCou
   }
   return (
     <section aria-label="Your Logbook">
-      {!entries.length && <p className="after">Your gym is still taking notes.</p>}
+      {!entries.length && !pages.length && <p className="after">Your gym is still taking notes.</p>}
+      {pages.length > 0 && (
+        <ul className="slips">
+          {pages.map((p) => (
+            <Bilhete key={p.id} {...p} sub={p.createdAt && <LocalDay date={p.createdAt} />} />
+          ))}
+        </ul>
+      )}
+      {pagesTotal > pages.length && <p className="after">Showing your {pages.length} newest pages.</p>}
       <ul className="slips">
         {entries.map((e, i) => (
           // Written together on the first visit: their date is the visit's, not a workout's.

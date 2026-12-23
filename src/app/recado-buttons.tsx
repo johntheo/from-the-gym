@@ -10,7 +10,8 @@ const CHANGED = "ftg-push-changed";
 
 // ios: iPhone/iPad in Safari, which only gets push once the page is opened from the Home Screen.
 // later: the lifter closed the permission prompt without answering.
-type Push = "loading" | "unsupported" | "ios" | "off" | "later" | "denied" | "on";
+// expired: texts were on, but the server gave up on this browser (the push service answered 404/410, or Erase).
+type Push = "loading" | "unsupported" | "ios" | "off" | "later" | "denied" | "on" | "expired";
 
 // pushManager.subscribe wants the VAPID key as bytes (Safari doesn't take the base64url string).
 const bytes = (b64url: string) => Uint8Array.from(atob(b64url.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
@@ -21,16 +22,37 @@ const send = (method: string, url: string, body: unknown) =>
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
-async function detect(): Promise<Push> {
+/**
+ * The browser may still hold a subscription the server gave up on (the push service answered 404/410, or Erase):
+ * then it's expired, and the stale one is dropped so "Let your gym text you" makes a fresh one. If the check fails, trust the browser.
+ */
+export async function detect(): Promise<Push> {
   if (!KEY || !("serviceWorker" in navigator) || !("PushManager" in window)) return isIos() && !standalone() ? "ios" : "unsupported";
   const sub = await (await navigator.serviceWorker.register("/sw.js")).pushManager.getSubscription();
-  return sub ? "on" : Notification.permission === "denied" ? "denied" : "off";
+  if (sub) {
+    const res = await fetch(`/push/subscribe?endpoint=${encodeURIComponent(sub.endpoint)}`).catch(() => null);
+    const { state } = res?.ok ? ((await res.json()) as { state: "on" | "off" | "other" }) : { state: "on" };
+    if (state === "on") return "on";
+    if (state === "off") {
+      await sub.unsubscribe().catch(() => {});
+      return "expired";
+    }
+  }
+  return Notification.permission === "denied" ? "denied" : "off";
+}
+
+// One detect() per page load for every component (each would GET and unsubscribe on its own); changed() starts a new one.
+let detecting: Promise<Push> | null = null;
+export const sharedDetect = () => (detecting ??= detect());
+function changed() {
+  detecting = null;
+  window.dispatchEvent(new Event(CHANGED));
 }
 
 function usePush() {
   const [push, setPush] = useState<Push>("loading");
   useEffect(() => {
-    const check = () => detect().then(setPush, () => setPush("unsupported"));
+    const check = () => sharedDetect().then(setPush, () => setPush("unsupported"));
     check();
     window.addEventListener(CHANGED, check);
     return () => window.removeEventListener(CHANGED, check);
@@ -46,7 +68,7 @@ async function stopTexts() {
     if (!res.ok) throw new Error(String(res.status));
     await sub.unsubscribe();
   }
-  window.dispatchEvent(new Event(CHANGED));
+  changed();
 }
 
 /** Asks for permission and subscribes this browser. Returns the state when the lifter said no; throws when it failed. */
@@ -57,7 +79,7 @@ async function startTexts(): Promise<Push | undefined> {
   const subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(KEY) });
   const res = await send("POST", "/push/subscribe", { subscription, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
   if (!res.ok) throw new Error(String(res.status));
-  window.dispatchEvent(new Event(CHANGED));
+  changed();
 }
 
 const MESSAGES: Record<Push, string> = {
@@ -68,6 +90,7 @@ const MESSAGES: Record<Push, string> = {
   denied: "Texts are blocked for this site. Turn them back on in your browser's site settings.",
   ios: "On iPhone, add this page to your Home Screen (Share, then Add to Home Screen) and open it from there to get texts.",
   unsupported: "This browser can't get texts. Your notes still land here.",
+  expired: "Your gym lost your number. Tap Let your gym text you to get texts again.",
 };
 
 /** The demo "Get a note now", on /notes. Turning texts on and off is the menu's switch (TextsSwitch). */
@@ -83,6 +106,7 @@ export function RecadoButtons() {
     try {
       const res = await send("POST", "/push/recado", {});
       if (res.status === 429) return setStatus("Give your gym a moment. It just wrote to you.");
+      if (res.status === 409 && (await res.clone().json()).error === "reconnect hevy") return setStatus("Reconnect Hevy first. Your gym can't read you right now.");
       if (!res.ok) throw new Error(String(res.status));
       const { pushed } = (await res.json()) as { pushed: number };
       if (pushed > 0) setStatus("Sent. Check your notifications.");
@@ -117,7 +141,7 @@ export function TextsSwitch() {
   const [error, setError] = useState("");
   const id = useId();
   const on = push === "on";
-  const can = on || push === "off" || push === "later";
+  const can = on || push === "off" || push === "later" || push === "expired";
 
   async function toggle() {
     if (!can || busy) return;
@@ -139,7 +163,7 @@ export function TextsSwitch() {
     }
   }
 
-  const line = error || (on ? "On. At most one note a day, never at night." : can || push === "loading" ? "Off. Your notes still land in the menu." : MESSAGES[push]);
+  const line = error || (on ? "On. At most one note a day, never at night." : push === "expired" ? MESSAGES.expired : can || push === "loading" ? "Off. Your notes still land in the menu." : MESSAGES[push]);
   return (
     <div className="row switch-row">
       <span className="row-text">

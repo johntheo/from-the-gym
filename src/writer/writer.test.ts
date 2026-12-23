@@ -63,6 +63,12 @@ describe("validação", () => {
     expect(checkText("9 sets, man. You came back.", "9", "entry", { count: 9 })).toMatch(/gendered/);
     expect(checkText("9 sets. Ms. Locker misses you.", "9", "entry")).toMatch(/gendered/);
     expect(checkText("9 sets. He says you came back.", "9", "entry", fact)).toMatch(/gendered/);
+    // The word is in an exercise name, but this "Man" isn't that name (QA): only the name itself passes.
+    const manMaker = { exercise: "Man Maker", sessions: 9 };
+    expect(checkText("Man, you did 9 Man Makers.", "9", "entry", manMaker)).toMatch(/gendered/);
+    expect(checkText("9 sessions of Man Maker. Be a man, you said.", "9", "entry", manMaker)).toMatch(/gendered/);
+    expect(checkText("9 sets. You train like a king.", "9", "entry", fact)).toMatch(/gendered/);
+    expect(checkText("9 man makers. You did every one.", "9", "entry", manMaker)).toBeNull();
   });
 
   it("regenera quando a LLM inventa o dia ou o clima", async () => {

@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { entries, lifters, webhookDeliveries } from "@/db/schema";
 import { benchBro } from "@/facts/personas/bench-bro";
 import { encrypt } from "@/lib/crypto";
+import { MAX_ATTEMPTS, retryDeliveries } from "@/lib/deliveries";
 import { HEVY_API_URL } from "@/lib/hevy-sync";
 
 // after() só existe dentro de um request do Next; aqui guardamos os callbacks e rodamos na mão.
@@ -143,18 +144,63 @@ describe("POST /webhooks/hevy", () => {
     }
   });
 
+  const delivery = async (workoutId: string) => (await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.workoutId, workoutId)))[0];
+  const hevyDown = () => vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+
   it("geração falha: não queima o workoutId, a Hevy reenvia e a página sai", async () => {
     const payload = created(hevyUserId);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    hevyDown();
     const res = await POST(webhook(payload));
     await runAfter();
     expect(res.status).toBe(500); // a Hevy só reenvia o que não recebeu 200
-    expect(await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.workoutId, payload.workoutId))).toHaveLength(0);
+    expect(await delivery(payload.workoutId)).toMatchObject({ lifterId, attempts: 1, failedAt: expect.any(Date) });
 
     vi.stubGlobal("fetch", fetchMock);
     expect((await POST(webhook(payload))).status).toBe(200);
     await runAfter();
     expect(await pages()).toHaveLength(1);
+    // Saiu: a linha esquece o lifter e um reenvio atrasado não escreve outra.
+    expect(await delivery(payload.workoutId)).toMatchObject({ lifterId: null, failedAt: null });
+    expect((await POST(webhook(payload))).status).toBe(200);
+    await runAfter();
+    expect(await pages()).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  it("falha sem reenvio da Hevy: o cron diário escreve a página; para depois de MAX_ATTEMPTS tentativas", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const ok = created(hevyUserId);
+    const stuck = created(hevyUserId);
+    hevyDown();
+    await POST(webhook(ok));
+    await POST(webhook(stuck));
+    await runAfter();
+
+    // Hevy voltou: o cron pega as duas falhas.
+    vi.stubGlobal("fetch", fetchMock);
+    await db.update(webhookDeliveries).set({ attempts: MAX_ATTEMPTS - 1 }).where(eq(webhookDeliveries.workoutId, stuck.workoutId));
+    hevyDown();
+    expect(await retryDeliveries({ lifterIds: [lifterId] })).toEqual({ retried: 2, delivered: 0 });
+    expect(await delivery(stuck.workoutId)).toMatchObject({ attempts: MAX_ATTEMPTS });
+
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await retryDeliveries({ lifterIds: [lifterId] })).toEqual({ retried: 1, delivered: 1 });
+    expect((await pages()).map((p) => p.workoutId)).toEqual([ok.workoutId]);
+    // Sem tentativas: nem o cron nem um reenvio da Hevy tentam de novo.
+    expect((await POST(webhook(stuck))).status).toBe(200);
+    expect(pending).toHaveLength(0);
+    expect(await retryDeliveries({ lifterIds: [lifterId] })).toEqual({ retried: 0, delivered: 0 });
+    vi.restoreAllMocks();
+  });
+
+  it("tentativa que nunca terminou (a função morreu): o cron pega depois de um tempo, não enquanto pode estar rodando", async () => {
+    const payload = created(hevyUserId);
+    await db.insert(webhookDeliveries).values({ workoutId: payload.workoutId, lifterId });
+    expect(await retryDeliveries({ lifterIds: [lifterId] })).toEqual({ retried: 0, delivered: 0 });
+    await db.update(webhookDeliveries).set({ claimedAt: new Date(Date.now() - 3600_000) }).where(eq(webhookDeliveries.workoutId, payload.workoutId));
+    expect(await retryDeliveries({ lifterIds: [lifterId] })).toEqual({ retried: 1, delivered: 1 });
+    expect((await pages()).map((p) => p.workoutId)).toEqual([payload.workoutId]);
   });
 
   it("entregas simultâneas do mesmo treino geram uma página só", async () => {

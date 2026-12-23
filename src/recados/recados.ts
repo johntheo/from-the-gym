@@ -1,9 +1,9 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import * as webpush from "web-push";
 import { CAST } from "@/cast/art";
 import { castFacts, type Casting } from "@/cast/casting";
 import { db } from "@/db";
-import { entries, exerciseTemplates, pushSubscriptions, workouts } from "@/db/schema";
+import { entries, exerciseTemplates, lifters, pushSubscriptions, workouts } from "@/db/schema";
 import { extractFacts } from "@/facts/facts";
 import type { HevyExerciseTemplate, HevyWorkout } from "@/facts/hevy";
 import { leastRecent } from "@/lib/diary";
@@ -99,7 +99,7 @@ export async function sendRecado(
   const casting = leastRecent(preferred.length ? preferred : castings, past.map((p) => p.type));
 
   const recado = await write(casting, facts, "note", llm);
-  await saveWritings(lifterId, [recado]);
+  await saveWritings(lifterId, [recado], { demo: reason === "demo" });
   // The tap opens the caixa de recados (/notes).
   const payload = { title: CAST.find((c) => c.id === casting.character)!.name, body: recado.text, url: "/notes" };
   const statuses = await Promise.all(
@@ -129,14 +129,15 @@ export async function sendRecado(
  * Runs 3 times a day (vercel.json) so every zone has a run outside its quiet hours; canSend keeps it to 1 a day.
  * Every lifter who let the gym text them gets at most one recado, if a trigger fires and the limits allow.
  * `lifterIds` limits the run to those lifters (tests).
- * The zone is the most recent browser's.
+ * The zone is the most recent browser's. A lifter whose Hevy token was refused gets nothing until they reconnect.
  * shortcut: one lifter at a time, each with its own LLM call; batch it if the cron gets close to the function timeout.
  */
 export async function runRecados(now = new Date(), { lifterIds, ...opts }: { llm?: Llm | null; push?: Push; lifterIds?: string[] } = {}) {
   const subs = await db
     .select({ lifterId: pushSubscriptions.lifterId, timeZone: pushSubscriptions.timeZone })
     .from(pushSubscriptions)
-    .where(lifterIds && inArray(pushSubscriptions.lifterId, lifterIds))
+    .innerJoin(lifters, eq(lifters.id, pushSubscriptions.lifterId))
+    .where(and(isNull(lifters.tokenFailedAt), lifterIds && inArray(pushSubscriptions.lifterId, lifterIds)))
     .orderBy(desc(pushSubscriptions.createdAt));
   const zones = new Map<string, string>();
   for (const s of subs) if (!zones.has(s.lifterId)) zones.set(s.lifterId, s.timeZone);
@@ -147,7 +148,8 @@ export async function runRecados(now = new Date(), { lifterIds, ...opts }: { llm
     try {
       const [ws, notes] = await Promise.all([
         db.select({ startTime: workouts.startTime }).from(workouts).where(eq(workouts.lifterId, lifterId)),
-        db.select({ createdAt: entries.createdAt }).from(entries).where(and(eq(entries.lifterId, lifterId), eq(entries.kind, "note"))),
+        // "Get a note now" was asked for: it doesn't use up the day's recado.
+        db.select({ createdAt: entries.createdAt }).from(entries).where(and(eq(entries.lifterId, lifterId), eq(entries.kind, "note"), eq(entries.demo, false))),
       ]);
       const why = trigger(ws.map((w) => w.startTime), now, timeZone);
       if (!why || !canSend(notes.map((n) => n.createdAt), now, timeZone)) continue;

@@ -6,7 +6,7 @@ import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { daysLeft } from "@/lib/retention";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
-import { ensureLogbook, exampleLogbook, recados } from "@/logbook/logbook";
+import { diaryPages, ensureLogbook, exampleLogbook, recados } from "@/logbook/logbook";
 import { AppBar, MenuLink, OutMenu } from "./app-bar";
 import { ConnectHevy } from "./connect-hevy";
 import { ConfirmDelete } from "./confirm-delete";
@@ -85,7 +85,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   const tokenFailed = !!lifter.tokenFailedAt || syncError instanceof TokenRejected;
   // Read before markSeen moves lastSeenAt: notes left since the last visit are new.
   after(() => markSeen(lifter.id).catch((err) => console.error("markSeen falhou", err)));
-  const [logbook, inbox] = await Promise.all([ensureLogbook(lifter.id), recados(lifter.id)]);
+  const [logbook, diary, inbox] = await Promise.all([ensureLogbook(lifter.id), diaryPages(lifter.id), recados(lifter.id)]);
 
   const newNotes = inbox.filter((r) => r.createdAt > lifter.lastSeenAt).length;
 
@@ -106,10 +106,10 @@ async function Connection({ searchParams }: { searchParams: Params }) {
           <ConfirmDelete
             action="/erase"
             label="Erase my data"
-            warning="This deletes your workouts and diary here. It can't be undone."
+            warning="This deletes your workouts, diary and notes here, and your gym stops texting you. It can't be undone."
             confirm="Yes, erase my data"
           />
-          <p className="muted">Deletes your workouts and diary here. Hevy stays connected; only new workouts come back.</p>
+          <p className="muted">Deletes your workouts, diary and notes here, and stops the texts. Hevy stays connected; only new workouts come back.</p>
         </li>
         <li>
           <ConfirmDelete
@@ -158,7 +158,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
           </Erased>
         )}
         {/* Without the history, "0 workouts" would be a lie: the notes above say why. */}
-        {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} />}
+        {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} pages={diary.pages} pagesTotal={diary.total} />}
       </main>
     </>
   );

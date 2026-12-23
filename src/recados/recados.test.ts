@@ -13,10 +13,10 @@ const DAY = 86_400_000;
 const noon = new Date(new Date().toISOString().slice(0, 10) + "T12:00:00Z");
 let n = 0;
 
-async function lifter({ daysAgo, subscribed = true, timeZone = "UTC" }: { daysAgo: number[]; subscribed?: boolean; timeZone?: string }) {
+async function lifter({ daysAgo, subscribed = true, timeZone = "UTC", tokenFailedAt }: { daysAgo: number[]; subscribed?: boolean; timeZone?: string; tokenFailedAt?: Date }) {
   const [{ id }] = await db
     .insert(lifters)
-    .values({ hevyUserId: `recadotest-${Date.now()}-${n++}`, username: "r", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
+    .values({ hevyUserId: `recadotest-${Date.now()}-${n++}`, username: "r", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date(), tokenFailedAt })
     .returning({ id: lifters.id });
   // Bench Bro's workouts, moved to the given days.
   const ws = daysAgo.map((d, i) => ({ ...benchBro.workouts[i], start_time: new Date(noon.getTime() - d * DAY).toISOString() }));
@@ -70,6 +70,21 @@ describe("job diário", () => {
     await runRecados(new Date(noon.getTime() + 3600_000), { llm: null, push, lifterIds });
     expect(push.mock.calls.filter(([s]) => s.endpoint === gone.endpoint)).toHaveLength(1);
     expect(await notes(gone.id)).toHaveLength(1);
+  });
+
+  it("token recusado pela Hevy: nenhum recado", async () => {
+    const refused = await lifter({ daysAgo: [10, 12, 14, 16], tokenFailedAt: new Date() });
+    const push = vi.fn<Push>(async () => 201);
+    expect(await runRecados(noon, { llm: null, push, lifterIds: [refused.id] })).toEqual({ lifters: 0, sent: 0 });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("o recado de demonstração não gasta o limite do dia", async () => {
+    const gone = await lifter({ daysAgo: [10, 12, 14, 16] });
+    const push = vi.fn<Push>(async () => 201);
+    await sendRecado(gone.id, "demo", { llm: null, push });
+    expect(await runRecados(noon, { llm: null, push, lifterIds: [gone.id] })).toEqual({ lifters: 1, sent: 1 });
+    expect((await notes(gone.id)).map((r) => r.demo).sort()).toEqual([false, true]);
   });
 
   it("nada das 22h às 8h", async () => {

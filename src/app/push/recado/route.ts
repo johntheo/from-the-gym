@@ -12,7 +12,10 @@ const COOLDOWN_MS = 30_000;
 // "Send me a recado now" (demo): no trigger, no daily limits; the lifter asked for it. JSON only, like /push/subscribe.
 export async function POST(request: NextRequest) {
   const lifterId = verifySession(request.cookies.get(SESSION_COOKIE)?.value);
-  if (!lifterId || !(await getLifter(lifterId))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const lifter = lifterId && (await getLifter(lifterId));
+  if (!lifterId || !lifter) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // Hevy refused the token: no recado of any kind until they reconnect (the home asks them to).
+  if (lifter.tokenFailedAt) return NextResponse.json({ error: "reconnect hevy" }, { status: 409 });
   if (!request.headers.get("content-type")?.startsWith("application/json")) return NextResponse.json({ error: "json only" }, { status: 415 });
   const [last] = await db
     .select({ at: entries.createdAt })

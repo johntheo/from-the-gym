@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AttachToHevy } from "./attach-to-hevy";
 import type { CardFormat } from "./card";
 import styles from "./card-actions.module.css";
+import { cardFileName } from "./file-name";
 
 const DOWNLOADS: [CardFormat, string][] = [
   ["9x16", "Story 9:16"],
@@ -44,9 +45,9 @@ export function cardFile(url: string, fileName: string): Promise<File> {
  * on a page from one workout, "Add to my Hevy workout". In each bilhete's share sheet and on /entries/:id.
  * `caption` adds the 9:16 preview with a line about the page.
  */
-export function CardActions({ entryId, attachToHevy, caption }: { entryId: string; attachToHevy?: { off: string | null; added: boolean }; caption?: ReactNode }) {
+export function CardActions({ entryId, createdAt, attachToHevy, caption }: { entryId: string; createdAt: Date; attachToHevy?: { off: string | null; added: boolean }; caption?: ReactNode }) {
   const url = (format: CardFormat) => `/entries/${entryId}/card/${format}`;
-  const name = (format: CardFormat) => `from-the-gym-${format}.png`;
+  const name = (format: CardFormat) => cardFileName({ id: entryId, createdAt }, format);
   const [file, setFile] = useState<File | null>(null);
   const [failed, setFailed] = useState(false);
   const [status, setStatus] = useState("");
@@ -61,7 +62,7 @@ export function CardActions({ entryId, attachToHevy, caption }: { entryId: strin
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- url/name only depend on entryId
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- url/name only depend on the entry
   }, [entryId]);
 
   const hasCaption = !!caption;

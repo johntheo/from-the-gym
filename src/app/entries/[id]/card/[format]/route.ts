@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { FORMATS, type CardFormat, cardImage } from "@/cards/card";
+import { cardFileName } from "@/cards/file-name";
 import { db } from "@/db";
 import { entries } from "@/db/schema";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
@@ -19,6 +20,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   return cardImage(entry, format as CardFormat, {
     // no-store: after Erase the card must be gone, not served from the browser cache.
     "cache-control": "private, no-store",
-    "content-disposition": `inline; filename="from-the-gym-${format}.png"`,
+    "content-disposition": `inline; filename="${cardFileName(entry, format)}"`,
   });
 }

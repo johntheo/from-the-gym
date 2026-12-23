@@ -35,7 +35,7 @@ async function Entry({ params }: { params: Params }) {
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-lifter PNG route; next/image would proxy and cache it */}
       <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${entry.text}`} style={cardBox} />
       <div className="note">
-        <CardActions entryId={entry.id} attachToHevy={{ off: attachOff(entry), added: !!entry.attachedAt && entry.attachPendingMedia === null }} />
+        <CardActions entryId={entry.id} createdAt={entry.createdAt} attachToHevy={{ off: attachOff(entry), added: !!entry.attachedAt && entry.attachPendingMedia === null }} />
       </div>
     </>
   );

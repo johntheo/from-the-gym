@@ -143,7 +143,7 @@ a.tape:hover { transform: rotate(-1deg); }
   max-width: 480px;
   background: var(--paper);
   color: var(--ink);
-  margin: 0 0 var(--space-6);
+  margin: 0 var(--space-1) var(--space-6) 0; /* the tilt pushes a corner ~3px out; keep it off the edge at 390px */
   padding: var(--space-3) var(--space-4) var(--space-4);
   border-radius: var(--radius);
   box-shadow: var(--shadow-note);
@@ -151,7 +151,7 @@ a.tape:hover { transform: rotate(-1deg); }
 }
 .note.alert { border: 2px solid var(--danger); --tilt: 1deg; }
 .note h2 { font: var(--text-md) var(--font-type); letter-spacing: 0.08em; margin: 0 0 var(--space-3); }
-.note.alert .tape { margin-top: var(--space-4); }
+.note .tape { margin-top: var(--space-4); }
 .note.small { max-width: 360px; --tilt: -1deg; }
 
 .stamp { margin: 0 0 var(--space-4); }

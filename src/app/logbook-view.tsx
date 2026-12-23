@@ -87,8 +87,12 @@ export function HevyAlert({ daysLeft }: { daysLeft: number }) {
 }
 
 /** A server-rendered error (OAuth or sync failed): same titled note, without the danger border. */
-export function ErrorNote({ title, text }: { title: string; text: string }) {
-  return <TitledNote id="error-note" title={title} role="ex" text={text} />;
+export function ErrorNote({ id, title, text, children }: { id: string; title: string; text: string; children?: ReactNode }) {
+  return (
+    <TitledNote id={id} title={title} role="ex" text={text}>
+      {children}
+    </TitledNote>
+  );
 }
 
 /** The Locker speaks for the app in the loading state and the client error boundary (inserted live, so role="alert" is announced). */

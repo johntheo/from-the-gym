@@ -11,6 +11,8 @@ import { signSession } from "@/lib/session";
 const cookie = vi.hoisted(() => ({ value: "" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: cookie.value }) }) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
+// O Erased só preenche o aviso depois de hidratar (erased.test.tsx); aqui queremos ver o texto.
+vi.mock("./erased", () => ({ Erased: ({ children }: { children: ReactNode }) => children }));
 const { default: Home } = await import("./page");
 
 /** Renderiza a home: o Connection é async (só roda no RSC), então chamamos ele na mão. */
@@ -81,6 +83,14 @@ it("token recusado: bilhete com título e botão, primeiro na página, e conta o
   expect(html).not.toContain("Connected to Hevy as");
 });
 
+it("dados apagados: o aviso diz o próximo passo conforme a Hevy está conectada ou não", async () => {
+  expect(await render({ erased: "1" })).toContain("Wiped clean. Hevy is still connected");
+  await db.update(lifters).set({ tokenFailedAt: new Date() }).where(like(lifters.hevyUserId, "pagetest-%"));
+  const html = await render({ erased: "1" });
+  expect(html).toContain("Wiped clean. Reconnect Hevy and your next workout starts a new page.");
+  expect(html).not.toContain("still connected");
+});
+
 it("sem sessão: Connect Hevy", async () => {
   cookie.value = "";
   expect(await render()).toContain("Connect Hevy");
@@ -89,9 +99,11 @@ it("sem sessão: Connect Hevy", async () => {
 it("erro do OAuth: bilhete com título (region), não role=alert, antes do Connect", async () => {
   cookie.value = "";
   const html = await render({ error: "denied" });
-  expect(html).toMatch(/<section class="note" role="region" aria-labelledby="error-note"><h2 id="error-note">NOT CONNECTED<\/h2>.*You didn&#x27;t connect Hevy/);
+  const note = html.match(/<section class="note" role="region" aria-labelledby="oauth-error">.*?<\/section>/)?.[0] ?? "";
+  expect(note).toMatch(/<h2 id="oauth-error">NOT CONNECTED<\/h2>.*You didn&#x27;t connect Hevy/);
+  expect(note).toContain('<a class="tape" href="/oauth/connect">Connect Hevy</a>');
+  expect(html.match(/Connect Hevy<\/a>/g)).toHaveLength(1);
   expect(html).not.toContain('role="alert"');
-  expect(html.indexOf("error-note")).toBeLessThan(html.indexOf("Connect Hevy</a>"));
 });
 
 describe("primeira visita (synced_at null) com a Hevy falhando", () => {
@@ -112,7 +124,11 @@ describe("primeira visita (synced_at null) com a Hevy falhando", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
     await firstVisit();
     const html = await render();
-    expect(html).toMatch(/<section class="note" role="region" aria-labelledby="error-note"><h2 id="error-note">HEVY DIDN&#x27;T ANSWER<\/h2>.*couldn&#x27;t read your Hevy/);
+    const note = html.match(/<section class="note" role="region" aria-labelledby="sync-error">.*?<\/section>/)?.[0] ?? "";
+    expect(note).toMatch(/<h2 id="sync-error">HEVY DIDN&#x27;T ANSWER<\/h2>.*couldn&#x27;t read your Hevy/);
+    // O botão de tentar de novo é o primeiro focável da página.
+    expect(note).toContain('<a class="tape" href="/">Try again</a>');
+    expect(html.slice(0, html.indexOf(note))).not.toMatch(/<(a|button|summary|input)\b/);
     expect(html).not.toContain('role="alert"');
     expect(html).not.toContain("0 workouts");
     expect(html).not.toContain("Reconnect Hevy");

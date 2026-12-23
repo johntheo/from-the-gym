@@ -1,10 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { like } from "drizzle-orm";
 import { NextRequest } from "next/server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { entries, lifters } from "@/db/schema";
-import { encrypt } from "@/lib/crypto";
 import { SESSION_COOKIE, signSession } from "@/lib/session";
 import { GET } from "./route";
 
@@ -19,14 +18,15 @@ const newLifter = async () =>
       .values({
         hevyUserId: `cardtest-${randomBytes(4).toString("hex")}`,
         username: "jane_lifts",
-        accessToken: encrypt("a"),
-        refreshToken: encrypt("r"),
+        accessToken: "unused",
+        refreshToken: "unused",
         accessTokenExpiresAt: new Date(Date.now() + 3600_000),
       })
       .returning()
   )[0].id;
 
 beforeAll(async () => {
+  vi.stubEnv("SESSION_SECRET", "session-secret-de-teste");
   owner = await newLifter();
   other = await newLifter();
   [{ id: entryId }] = await db

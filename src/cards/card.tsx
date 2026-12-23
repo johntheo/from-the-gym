@@ -158,7 +158,7 @@ const loadFonts = () =>
 
 let logo: Promise<string> | undefined;
 const loadLogo = () =>
-  (logo ??= readFile(join(process.cwd(), "src/cards/brand/logo-mark.svg")).then(
+  (logo ??= readFile(join(process.cwd(), "src/cards/brand/logo-mark-small.svg")).then(
     (b) => `data:image/svg+xml;base64,${b.toString("base64")}`,
     (err) => {
       logo = undefined;
@@ -167,6 +167,7 @@ const loadLogo = () =>
   ));
 
 /** The tape with the card's line, and the mark with the domain under it: the same on both kinds. */
+// logo-mark-small: the card is seen at 300–390 px (preview, Hevy's feed), where the 60 px mark is under logo-mark.svg's 24 px minimum.
 async function footer(format: CardFormat, line: string) {
   const L = LAYOUT[format];
   return (

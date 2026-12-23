@@ -19,7 +19,7 @@
   --font-hand: "Reenie Beanie", cursive;          /* personagens. Nunca abaixo de 28px */
   --font-type: "Special Elite", ui-monospace, monospace; /* UI, rótulos, botões */
   --text-xs: 14px;  --text-sm: 16px;  --text-md: 20px;
-  --hand-md: 32px;  --hand-lg: 44px;  --hand-xl: 64px;
+  --hand-md: 32px;  --hand-day: 36px;  --hand-lg: 44px;  --hand-xl: 64px; /* --hand-day: day headings and /entries/:id */
   --leading-ruled: 1.375; /* 32px de mão = 44px de pauta */
 
   /* espaço: base 4 */
@@ -129,12 +129,12 @@ a.tape:hover { transform: rotate(-1deg); }
 @keyframes bump { 50% { transform: scale(1.18); } }
 
 /* /entries/:id: the page's title at the feed's day-heading size, not a hero. */
-.entry-h { font-size: 36px; line-height: 1.1; margin: 0; color: var(--paper); }
+.entry-h { font-size: var(--hand-day); line-height: 1.1; margin: 0; color: var(--paper); }
 
 /* The diary by day: a handwritten heading per day, its notes under it. */
 .day { scroll-margin-top: calc(var(--bar) + var(--space-2)); }
 .day + .day, .day + .after { margin-top: var(--space-6); }
-.day-h { display: inline-block; position: relative; font: 400 36px/1.1 var(--font-hand); color: var(--paper); margin: var(--space-3) var(--space-1) var(--space-3); }
+.day-h { display: inline-block; position: relative; font: 400 var(--hand-day)/1.1 var(--font-hand); color: var(--paper); margin: var(--space-3) var(--space-1) var(--space-3); }
 .day-h svg { position: absolute; left: -2px; bottom: -2px; width: calc(100% + 8px); height: 8px; }
 .day-h svg path { fill: none; stroke: var(--chalk); stroke-width: 2; stroke-linecap: round; }
 .day.pending .day-h { color: var(--chalk); }

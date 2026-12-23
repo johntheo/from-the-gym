@@ -23,7 +23,8 @@ export const hevyWorkoutUrl = (workoutId: string) => `https://hevy.com/workout/$
  */
 export function AttachToHevy({ entryId, off, added = false, workoutId }: { entryId: string; off: string | null; added?: boolean; workoutId?: string | null }) {
   // `off` comes from the server (no workout, or already added), so a reload keeps the button off.
-  const [state, setState] = useState<State>(off ? { at: "off", message: off, added } : { at: "idle" });
+  // Saved as added: the stamp says it, so no status line repeating it.
+  const [state, setState] = useState<State>(off ? { at: "off", message: added ? "" : off, added } : { at: "idle" });
   // The clicked button unmounts: move focus to what replaced it, so a screen reader hears the preview or the result.
   const focusTo = useRef<"preview" | "status" | null>(null);
   const statusId = useId();
@@ -96,24 +97,38 @@ export function AttachToHevy({ entryId, off, added = false, workoutId }: { entry
         </div>
       ) : (
         <>
-          <div className={styles.row}>
-            {/* Off stays in the Tab order (aria-disabled, not disabled) so a screen reader hears why, from the status line. */}
-            <button
-              type="button"
-              className={styles.attach}
-              disabled={busy}
-              aria-disabled={state.at === "off" || undefined}
-              aria-describedby={state.at === "off" ? statusId : undefined}
-              aria-busy={state.at === "checking"}
-              onClick={state.at === "off" ? undefined : check}
-            >
-              {state.at === "checking" ? "Checking your workout…" : state.at === "off" && state.added ? "On your Hevy workout" : "Add to my Hevy workout"}
-            </button>
-          </div>
+          {state.at === "off" && state.added ? (
+            <p className={styles.onHevy}>On your Hevy workout</p>
+          ) : (
+            <div className={styles.row}>
+              {/* Off stays in the Tab order (aria-disabled, not disabled) so a screen reader hears why, from the status line. */}
+              <button
+                type="button"
+                className={styles.attach}
+                disabled={busy}
+                aria-disabled={state.at === "off" || undefined}
+                aria-describedby={state.at === "off" ? statusId : undefined}
+                aria-busy={state.at === "checking"}
+                onClick={state.at === "off" ? undefined : check}
+              >
+                {state.at === "checking" ? "Checking your workout…" : "Add to my Hevy workout"}
+              </button>
+            </div>
+          )}
           {statusLine}
           {state.at === "off" && state.added && workoutId && (
-            <a className={styles.download} href={hevyWorkoutUrl(workoutId)} target="_blank" rel="noopener noreferrer" onClick={() => track("open_in_hevy")}>
+            <a
+              className={styles.download}
+              href={hevyWorkoutUrl(workoutId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => track("open_in_hevy")}
+            >
               Open in Hevy
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M7.2 16.8C10.4 13.6 13.6 10.4 16.9 7.1M9 6.9c2.6.2 5.2.1 7.9.2.1 2.7 0 5.3.2 7.9" />
+              </svg>
+              <span className="sr-only">(opens in a new tab)</span>
             </a>
           )}
         </>

@@ -44,10 +44,14 @@ Os 3 masters são escritos à mão (o wordmark é o mesmo do #58). O resto sai d
 | Instagram, post | `brand/png/instagram-post-1080x1350.png` (modelo) |
 | Instagram, story | `brand/png/instagram-story-1080x1920.png` (modelo; 250 px livres em cima e embaixo para a UI do Instagram) |
 | Site, cabeçalho | `brand/logo-lockup-horizontal.svg` |
-| Cards do #37, rodapé | `brand/logo-lockup-horizontal-on-dark.svg` (cópia em `src/cards/brand/`; ao mudar, atualize `LOGO_RATIO` em `src/cards/card.tsx`) |
+| Cards do #37, rodapé | `brand/logo-mark-small.svg` (cópia em `src/cards/brand/`; o card é visto a 300–390 px, abaixo do mínimo do `logo-mark.svg`) + o domínio **FromTheGym.xyz** em Special Elite, cor papel, com respiro de 25% da altura do símbolo entre os dois |
 | AppBar do app | `brand/logo-mark.svg` 34 px + wordmark em papel (`logo-lockup-horizontal-on-dark.svg`) |
 
 ## Regras
+
+### Domínio
+
+A grafia oficial do domínio é **FromTheGym.xyz** (F, T e G maiúsculos; `.xyz` minúsculo). Em URL clicável vale `fromthegym.xyz`; em texto e imagem, sempre a grafia oficial.
 
 ### Área de respiro
 

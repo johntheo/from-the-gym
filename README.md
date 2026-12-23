@@ -39,6 +39,29 @@ Next.js on Vercel · Neon Postgres + Drizzle · LLM via OpenRouter (Claude Sonne
 | [docs/RESEARCH-USER-PAIN.md](docs/RESEARCH-USER-PAIN.md) | Dores reais dos usuários Hevy (pesquisa do Mozart) |
 | [docs/IDEAS.md](docs/IDEAS.md) | Histórico: as ideias avaliadas antes da escolha |
 
+### Rodar localmente
+
+Precisa de Node 24, pnpm e Postgres (no Mac: `brew install postgresql@14`).
+
+```sh
+brew services start postgresql@14     # ou: pg_ctl -D /opt/homebrew/var/postgresql@14 start
+createdb fromthegym
+cp .env.example .env                  # DATABASE_URL já aponta para o banco local
+pnpm install
+pnpm db:migrate
+pnpm dev                              # http://localhost:3000/health → {"ok":true,"db":"ok"}
+```
+
+| Script | O que faz |
+| --- | --- |
+| `pnpm dev` | Sobe o app em `localhost:3000` |
+| `pnpm test` | Testes (Vitest); os de banco usam o `DATABASE_URL` |
+| `pnpm lint` / `pnpm typecheck` | ESLint e TypeScript |
+| `pnpm db:generate` | Gera migration a partir de `src/db/schema.ts` (commite a pasta `drizzle/`) |
+| `pnpm db:migrate` | Aplica as migrations no `DATABASE_URL` |
+
+O mesmo código roda na Neon: basta trocar o `DATABASE_URL` pela URL "pooled" dela.
+
 ### Como trabalhamos
 
 - `main` sempre funcionando. Cada um trabalha numa branch (`nome/feature`) e abre PR.

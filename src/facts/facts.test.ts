@@ -38,7 +38,7 @@ describe("January Ghost", () => {
 
   it("abandonou o agachamento e trocou pelo leg press", () => {
     expect(facts.abandoned).toEqual({ templateId: "D04AC939", title: "Squat (Barbell)", workouts: 8, lastDone: "2026-01-19T07:00:00Z", daysSince: 335 });
-    expect(facts.swapped).toEqual({ from: "Squat (Barbell)", to: "Leg Press (Machine)", muscle: "quadriceps" });
+    expect(facts.swapped).toEqual({ from: "Squat (Barbell)", to: "Leg Press (Machine)", muscle: "quadriceps", sessions: 8 });
   });
 
   it("sumiu por 192 dias", () => {

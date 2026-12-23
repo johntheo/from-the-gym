@@ -7,8 +7,8 @@
 | Teste | Resultado |
 | --- | --- |
 | Legível a 16 px | Passa. A versão small (`logo-mark-small.svg`) tira o aro vermelho, engrossa o contorno e aumenta olhos e boca: continua um rosto num balão |
-| Recorte circular (Instagram) | Passa. O ponto mais longe (a ponta do balão) fica a 38,5% do lado, a partir do centro (limite 50%) |
-| Zona segura maskable (círculo de 80%) | Passa. 38,5% < 40% |
+| Recorte circular (Instagram) | Passa. O desenho cabe num círculo de 71% do lado (limite 100%) |
+| Zona segura maskable (círculo de 80%) | Passa com folga: o desenho cabe em 71% do diâmetro (`src/app/manifest.test.ts` confere por pixel) |
 | Contraste | Papel `#F6F0E1` sobre verde `#2E4A3B` = 8,56:1; contorno em tinta separa o balão do fundo claro |
 | Coerência | Mesma tinta, papel e vermelho do elenco (`src/cast/art.ts`); wordmark em Reenie Beanie em contorno, igual ao do #58 |
 
@@ -24,7 +24,8 @@ Os 3 masters são escritos à mão (o wordmark é o mesmo do #58). O resto sai d
 | `brand/logo-lockup-horizontal.svg`, `brand/logo-lockup-stacked.svg` | Símbolo + nome |
 | `*-black.svg`, `*-white.svg` | Uma cor só (carimbo, gravação, fundos de foto) |
 | `*-on-dark.svg` | Lockups sobre o verde: nome em papel |
-| `brand/app-icon.svg` | Ícone do app, fundo verde sangrado |
+| `brand/app-icon.svg` | Ícone do app, fundo verde sangrado (maskable, iOS, stores) |
+| `brand/app-icon-any.svg` | Ícone do app, quadrado verde arredondado, transparente fora dele (PWA `any`) |
 | `brand/png/` | PNGs: app icon 1024, Instagram, lockups, OG |
 
 ### Onde cada arquivo vai
@@ -32,8 +33,9 @@ Os 3 masters são escritos à mão (o wordmark é o mesmo do #58). O resto sai d
 | Destino | Arquivo |
 | --- | --- |
 | Aba do navegador | `public/favicon.ico` (16/32/48) e `public/favicon.svg` |
-| PWA (manifest, `any` e `maskable`) | `public/icon-192.png`, `public/icon-512.png` |
-| iOS, tela inicial | `public/apple-touch-icon.png` (180) |
+| PWA, `any` (e ícone das notificações) | `public/icon-192.png`, `public/icon-512.png` |
+| PWA, `maskable` | `public/icon-maskable-192.png`, `public/icon-maskable-512.png` |
+| iOS, tela inicial | `public/apple-touch-icon.png` (180, sangrado e opaco: o iOS arredonda e pinta transparência de preto) |
 | Notificação no Android (badge dos recados, `public/sw.js`) | `public/badge-72.png` (silhueta branca, fundo transparente) |
 | Link compartilhado (OG/Twitter) | `public/og.png` (1200×630) |
 | **Ícone do app no portal da Hevy** | `public/icon-512.png` |

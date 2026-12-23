@@ -58,17 +58,24 @@ for (const name of Object.keys(lockups)) {
   files[`${name}-white.svg`] = lockupSvg(name, mono("#FFFFFF"));
   files[`${name}-on-dark.svg`] = lockupSvg(name, undefined, wordOnDark);
 }
-// App icon: full-bleed green (maskable), mark at 80% so everything sits inside the 80% safe circle
-// (farthest point, the bubble's tail, lands at 38.5% of the side from the centre; the limit is 40%).
-files["app-icon.svg"] = svgDoc(100, 100, `<g transform="translate(11.6 6.8) scale(0.8)">${mark.body}</g>`, `<rect width="100" height="100" fill="${C.green}"/>`);
+// App icon, two cuts of one composition. Maskable: full-bleed green; the launcher crops it, so the mark fits a
+// circle of 72% of the side (the smallest enclosing circle of the rendered mark has r = 47.4 units, centred at
+// 45.2, 55.2; at scale 0.75 that is 35.6%), leaving room inside the 80% safe zone. Any: the same on a rounded
+// green square (corner as in the OG image), transparent outside it, for browsers that show the icon as is.
+const iconMark = `<g transform="translate(16.1 8.6) scale(0.75)">${mark.body}</g>`;
+files["app-icon.svg"] = svgDoc(100, 100, iconMark, `<rect width="100" height="100" fill="${C.green}"/>`);
+files["app-icon-any.svg"] = svgDoc(100, 100, iconMark, `<rect width="100" height="100" rx="15.6" fill="${C.green}"/>`);
 for (const [f, s] of Object.entries(files)) await writeFile(new URL(f, brand), s);
 
-const appIcon = Buffer.from(files["app-icon.svg"]);
 const render = (svg, w, h = w, vbW = 100) => sharp(svg, { density: (72 * w) / vbW }).resize(w, h).png().toBuffer();
 
-// Icons.
-const icon = (size) => render(appIcon, size);
-for (const size of [192, 512]) await writeFile(new URL(`icon-${size}.png`, pub), await icon(size));
+// Icons. iOS fills transparency with black and rounds the corners itself, so apple-touch takes the full-bleed cut.
+const icon = (size) => render(Buffer.from(files["app-icon.svg"]), size);
+const iconAny = (size) => render(Buffer.from(files["app-icon-any.svg"]), size);
+for (const size of [192, 512]) {
+  await writeFile(new URL(`icon-${size}.png`, pub), await iconAny(size));
+  await writeFile(new URL(`icon-maskable-${size}.png`, pub), await icon(size));
+}
 await writeFile(new URL("apple-touch-icon.png", pub), await icon(180));
 await writeFile(new URL("app-icon-1024.png", pngDir), await icon(1024));
 await writeFile(new URL("favicon.svg", pub), smallSvg + "\n");
@@ -98,7 +105,7 @@ await writeFile(new URL("favicon.ico", pub), Buffer.concat([head, ...icoImgs]));
 const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 2 27 28"><mask id="m"><path d="M12.6 25.4 A11.2 11.2 0 1 0 8.8 22.4 L5 29 Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="14.2" cy="12" r="1.9"/><circle cx="19.8" cy="12" r="1.9"/><ellipse cx="17" cy="17" rx="2.3" ry="2.6"/></mask><rect x="0" y="0" width="32" height="32" fill="#fff" mask="url(#m)"/></svg>`;
 await writeFile(new URL("badge-72.png", pub), await sharp(Buffer.from(badge), { density: (72 * 72) / 27 }).resize(72, 72, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer());
 
-// Instagram profile: same composition as the app icon; the circle crop keeps everything (35% < 50%).
+// Instagram profile: same composition as the app icon; the circle crop keeps everything (mark within 72% of the side).
 await writeFile(new URL("instagram-profile-1080.png", pngDir), await icon(1080));
 // Lockup PNGs for docs, decks and the Hevy portal description.
 for (const name of Object.keys(lockups))

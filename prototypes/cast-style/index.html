@@ -88,7 +88,7 @@ function draw() {
   const c = CAST[1];
   card.innerHTML = `<div class="who">Day 41<small>— ${c.name} (${c.role})</small></div><div class="art"></div>
     <div class="t">March 12. He used me like any other Thursday. March 19, I saw him with the cable. <span class="circ">11 sessions</span> we had. It took him seven days.</div>
-    <div class="sig"><span>From the Gym</span><span>Works with Hevy</span></div>`;
+    <div class="sig"><span>From the Gym</span><span>What does your gym think?</span></div>`;
   card.querySelector(".art").appendChild(art(c, st, "110px"));
   document.getElementById("label").textContent = `${cur} · ${st.name}`;
   history.replaceState(null, "", `?variant=${cur}`);

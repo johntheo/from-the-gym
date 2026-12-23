@@ -87,6 +87,25 @@ describe("lifterEntry", () => {
     expect(dayOf(noteAt(entry), entry.timeZone)).toBe("December 19");
     expect(noteMeta(entry, entry.timeZone)).toBe("Your logbook ·\u00a011:06\u00a0AM");
     expect(cardFileName(entry, "1x1")).toContain("-2026-12-19-");
+    // The same page in São Paulo (tz cookie) and with push in Tokyo: still Dec 19.
+    expect(dayOf(noteAt((await lifterEntry(signSession(la), page.id, "America/Sao_Paulo"))!), "America/Sao_Paulo")).toBe("December 19");
+    await db.insert(pushSubscriptions).values({ endpoint: `https://push.test/${la}`, lifterId: la, p256dh: "k", auth: "a", timeZone: "Asia/Tokyo" });
+    const tokyo = (await lifterEntry(signSession(la), page.id, "America/Sao_Paulo"))!;
+    expect([tokyo.timeZone, dayOf(noteAt(tokyo), tokyo.timeZone)]).toEqual(["Asia/Tokyo", "December 19"]);
+  });
+
+  it("QA 59: workout deleted, day stored in Tokyo, read in LA: never in the future, at the time it was written", async () => {
+    const tokyo = await newLifter();
+    await db.update(lifters).set({ timeZone: "Asia/Tokyo" }).where(eq(lifters.id, tokyo));
+    // Written Dec 24, 2:00 AM in Tokyo = Dec 23, 9:00 AM in LA.
+    const written = new Date("2026-12-23T17:00:00Z");
+    const [page] = await db.insert(entries).values({ ...row, lifterId: tokyo, kind: "entry", workoutId: "w-gone", day: "2026-12-24", createdAt: written }).returning();
+    const entry = (await lifterEntry(signSession(tokyo), page.id, "America/Los_Angeles"))!;
+    expect(entry.timeZone).toBe("America/Los_Angeles");
+    expect(noteAt(entry).getTime()).toBeLessThanOrEqual(written.getTime());
+    expect(dayOf(noteAt(entry), entry.timeZone)).toBe("December 23");
+    expect(noteMeta(entry, entry.timeZone)).toBe("Your logbook ·\u00a09:00\u00a0AM");
+    expect(cardFileName(entry, "1x1")).toContain("-2026-12-23-");
   });
 });
 

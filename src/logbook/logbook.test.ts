@@ -102,6 +102,15 @@ describe("diário por dia", () => {
     expect(noteMeta(feed.days[0].notes[0], "America/Los_Angeles")).toBe("Your logbook ·\u00a011:06\u00a0AM");
     await db.delete(lifters).where(eq(lifters.id, id));
   });
+
+  it("QA 59: treino apagado, dia salvo em Tóquio, lido em LA: fica no dia em que foi escrita em LA, nunca acima do Today", async () => {
+    const id = await lateNight("Asia/Tokyo", new Date("2026-12-23T17:00:00Z"), "2026-12-24");
+    await db.delete(workouts).where(eq(workouts.lifterId, id));
+    const feed = await diaryFeed(id, await lifterZone(id, "America/Los_Angeles"));
+    expect(feed.days.map((d) => d.day)).toEqual(["2026-12-23"]);
+    expect(noteMeta(feed.days[0].notes[0], "America/Los_Angeles")).toBe("Your logbook ·\u00a09:00\u00a0AM");
+    await db.delete(lifters).where(eq(lifters.id, id));
+  });
 });
 
 afterAll(() => db.$client.end());

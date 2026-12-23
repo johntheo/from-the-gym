@@ -2,7 +2,7 @@
 
 > **Your gym keeps a diary about you.** It's not kind.
 
-The equipment and muscles you train with write notes about you, using your real [Hevy](https://www.hevyapp.com) workout data. The machine you swapped for the cable writes like a heartbroken ex. Your crunch machine is a little too attached. The locker noticed you vanished for 66 days.
+The equipment and muscles you train with write notes about you, using your real [Hevy](https://www.hevyapp.com) workout data. The machine you swapped for the cable writes like a heartbroken ex. Your crunch machine is a little too attached. The locker noticed you vanished for six weeks.
 
 Built for **Hevy Labs** (1st edition), category **Funniest Idea**. Works with Hevy; not affiliated with or endorsed by Hevy.
 

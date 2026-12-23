@@ -7,8 +7,9 @@ Projeto do time para o **Hevy Labs** (1ª edição). Inscrições fecham **16 ja
 | [docs/HACKATHON.md](docs/HACKATHON.md) | Regras, prêmios, formulário, API, o que é proibido |
 | [docs/IDEAS.md](docs/IDEAS.md) | Ideias avaliadas com olhar de juiz + recomendação |
 | [docs/RESEARCH-USER-PAIN.md](docs/RESEARCH-USER-PAIN.md) | Dores reais dos usuários Hevy (pesquisa do Mozart) |
+| [docs/SPEC.md](docs/SPEC.md) | **Spec do MVP: From the Gym** (o que construir) |
 
-**Status:** escolhendo a ideia. Stack ainda não definida.
+**Status:** ideia e spec fechadas: **From the Gym**. Veja [docs/SPEC.md](docs/SPEC.md).
 
 ## Como trabalhamos
 

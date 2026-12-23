@@ -227,6 +227,8 @@ a.tape:hover { transform: rotate(-1deg); }
 }
 .sheet[open] { animation: rise 200ms ease-out; }
 .sheet::backdrop { background: var(--scrim); }
+/* The page behind an open sheet doesn't scroll; the gutter keeps the desktop layout from jumping. */
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 .sheet-body { padding: var(--space-3) var(--space-6) var(--space-8); }
 .sheet-body::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto var(--space-4); border-radius: 2px; background: var(--rule); }
@@ -350,6 +352,9 @@ footer a { display: inline-flex; align-items: center; justify-content: center; m
   .stack .slips .slip { width: 100%; margin: 0; }
   .stack .slips .slip:nth-child(3n + 2) { margin-top: var(--space-6); }
   .stack .slips:has(> .slip:only-child) { grid-template-columns: minmax(0, 560px); }
+  /* Logged out: the example stays one centered column, as on the phone. */
+  main.stack:has(.lede) { max-width: 640px; }
+  main.stack:has(.lede) .slips { grid-template-columns: minmax(0, 1fr); }
   .stack .slips + .slips, .stack .lede + .slips { margin-top: var(--space-8); }
   .stack > [role="status"] .slips, .stack .lede, .stack .after, .stack .note { max-width: 560px; }
   .stack .ghost { display: none; }

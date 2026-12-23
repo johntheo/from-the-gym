@@ -160,7 +160,9 @@ describe("logado, com páginas", () => {
     expect(m.slice(0, m.indexOf('class="slip'))).not.toMatch(/<(p|h1|h2)\b(?![^>]*sr-only)/);
     expect(m).not.toContain('href="/entries/');
     expect(m.match(/<button[^>]*aria-haspopup="dialog"[^>]*>.*?Share<\/span><\/button>/g)).toHaveLength(2);
-    expect(m).toContain("Mon, Nov 30");
+    // Written together on the first visit: the day they were written isn't a workout's day.
+    expect(m.match(/Your first page/g)).toHaveLength(2);
+    expect(m).not.toContain("Mon, Nov 30");
   });
 
   it("o menu tem recados, textos, dados, Privacy, Erase e Disconnect; nada disso fica na página", async () => {
@@ -168,7 +170,7 @@ describe("logado, com páginas", () => {
     const menu = html.slice(html.indexOf("<dialog"), html.indexOf("</dialog>"));
     for (const t of ["Notes left for you", "Let your gym text you", 'role="switch"', "Connected to Hevy as jane_lifts", 'href="/privacy"', "Erase my data", "Disconnect &amp; delete everything", "Works with Hevy"])
       expect(menu).toContain(t);
-    expect(menu).toContain('href="/notes"');
+    expect(menu).toMatch(/href="\/notes\?since=\d+"/);
     expect(main(html)).not.toContain("Erase my data");
     expect(html).not.toContain("<footer");
   });

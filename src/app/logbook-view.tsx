@@ -53,7 +53,7 @@ function Bilhete({ stamp, ...slip }: Slip & { stamp?: string }) {
       {slip.id && slip.createdAt && (
         <div className="slip-foot">
           <Sheet title="Send this page" label={`Share ${name}'s page`} buttonClass="share-link" button={<><PlaneIcon /><span>Share</span></>} lazy>
-            <CardActions entryId={slip.id} caption={`${name} · ${dayLabel(slip.createdAt)}`} />
+            <CardActions entryId={slip.id} caption={`${name} · ${slip.sub ?? dayLabel(slip.createdAt)}`} />
           </Sheet>
         </div>
       )}
@@ -172,7 +172,8 @@ export function Logbook({ entries, workoutCount }: { entries: Slip[]; workoutCou
       {!entries.length && <p className="after">Your gym is still taking notes.</p>}
       <ul className="slips">
         {entries.map((e, i) => (
-          <Bilhete key={e.id ?? i} {...e} />
+          // Written together on the first visit: their date is the visit's, not a workout's.
+          <Bilhete key={e.id ?? i} {...e} sub="Your first page" />
         ))}
       </ul>
       {workoutCount <= FEW_WORKOUTS && <p className="after">The more you train, the more they&rsquo;ll talk.</p>}
@@ -181,11 +182,11 @@ export function Logbook({ entries, workoutCount }: { entries: Slip[]; workoutCou
 }
 
 /** Recados (notes) as bilhetes, newest first. A recado has no page or card, so no Share. */
-export function NoteStack({ notes }: { notes: { id: string; character: string; text: string; createdAt: Date }[] }) {
+export function NoteStack({ notes, since }: { notes: { id: string; character: string; text: string; createdAt: Date }[]; since: Date }) {
   return (
     <ul className="slips">
       {notes.map((n) => (
-        <Bilhete key={n.id} character={n.character} role="needy" text={n.text} sub={dayLabel(n.createdAt)} />
+        <Bilhete key={n.id} character={n.character} role="needy" text={n.text} sub={n.createdAt > since ? `${dayLabel(n.createdAt)} · new` : dayLabel(n.createdAt)} />
       ))}
     </ul>
   );

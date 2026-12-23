@@ -33,7 +33,7 @@ Resumo: **o quadro do vestiário.** O app inteiro é o verde do armário; só os
   --space-6: 24px; --space-8: 32px; --space-12: 48px;
 
   /* forma */
-  --radius: 2px;          /* papel, botões. Exceção única: o topo das folhas, 12px */
+  --radius: 2px;          /* papel, botões. Exceções: o topo das folhas, 12px; o switch, arredondado (quadrado não se lê como switch); o painel do desktop, cantos retos (ocupa a altura toda) */
   --radius-icon: 22.5%;   /* só o ícone do app */
   --tilt: -1.5deg;        /* bilhete torto; alterne ±, máximo 3deg */
   --shadow-note: 0 1px 0 rgb(0 0 0 / .15), 0 6px 14px -6px rgb(0 0 0 / .45); /* papel sobre o verde. A única sombra */

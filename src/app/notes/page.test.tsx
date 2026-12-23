@@ -40,10 +40,10 @@ afterAll(async () => {
 it("recados como bilhetes, mais novo primeiro, com o Get a note now e a seta de voltar", async () => {
   await note("Older one.", new Date("2026-12-19T12:00:00Z"));
   await note("Newer one.", new Date("2026-12-20T12:00:00Z"));
-  const bar = renderToStaticMarkup(NotesPage()).split("<main")[0];
+  const bar = renderToStaticMarkup(NotesPage({ searchParams: Promise.resolve({}) })).split("<main")[0];
   expect(bar).toContain('<h1 class="bar-title">Notes left for you</h1>');
   expect(bar).toMatch(/<a(?=[^>]*href="\/")(?=[^>]*aria-label="Back")/);
-  const html = renderToStaticMarkup(await Notes());
+  const html = renderToStaticMarkup(await Notes({ searchParams: Promise.resolve({}) }));
   expect(html.indexOf("Newer one.")).toBeLessThan(html.indexOf("Older one."));
   expect(html).toContain("Sun, Dec 20");
   expect(html).toContain("Get a note now");
@@ -51,11 +51,27 @@ it("recados como bilhetes, mais novo primeiro, com o Get a note now e a seta de 
   expect(html).not.toContain("Share");
 });
 
+it("· new nos recados depois de ?since= (a última visita lida pela home antes do markSeen)", async () => {
+  await note("Seen one.", new Date("2026-12-19T12:00:00Z"));
+  await note("Fresh one.", new Date("2026-12-21T12:00:00Z"));
+  const since = String(new Date("2026-12-20T00:00:00Z").getTime());
+  const html = renderToStaticMarkup(await Notes({ searchParams: Promise.resolve({ since }) }));
+  expect(html.match(/· new/g)).toHaveLength(1);
+  expect(html).toContain("Mon, Dec 21 · new");
+});
+
+it("sem ?since= (veio do push): usa o lastSeenAt; since inválido é ignorado", async () => {
+  await db.update(lifters).set({ lastSeenAt: new Date("2026-12-20T00:00:00Z") }).where(like(lifters.hevyUserId, "notestest-%"));
+  await note("Fresh one.", new Date("2026-12-21T12:00:00Z"));
+  for (const since of [undefined, "abc"])
+    expect(renderToStaticMarkup(await Notes({ searchParams: Promise.resolve({ since }) }))).toContain("· new");
+});
+
 it("sem recados: o Locker diz que ainda não há nenhum", async () => {
-  expect(renderToStaticMarkup(await Notes())).toContain("No notes yet");
+  expect(renderToStaticMarkup(await Notes({ searchParams: Promise.resolve({}) }))).toContain("No notes yet");
 });
 
 it("sem sessão: volta para a home", async () => {
   cookie.value = "";
-  await expect(Notes()).rejects.toThrow("NEXT_REDIRECT");
+  await expect(Notes({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT");
 });

@@ -23,6 +23,21 @@ const DownloadIcon = () => (
 );
 const SHARED: CardFormat = "9x16";
 
+// The rendered Story card per URL, for this tab. A failed render is dropped, so the next opening tries again.
+const cards = new Map<string, Promise<File>>();
+export function cardFile(url: string, fileName: string): Promise<File> {
+  let card = cards.get(url);
+  if (!card) {
+    card = fetch(url).then(async (res) => {
+      if (!res.ok) throw new Error(`card ${res.status}`);
+      return new File([await res.blob()], fileName, { type: "image/png" });
+    });
+    card.catch(() => cards.delete(url));
+    cards.set(url, card);
+  }
+  return card;
+}
+
 /**
  * Share to Story (Web Share API with the 9:16 card; a download where files can't be shared), the two downloads and,
  * on a page from one workout, "Add to my Hevy workout". In each bilhete's share sheet and on /entries/:id.
@@ -36,15 +51,11 @@ export function CardActions({ entryId, attachToHevy, caption }: { entryId: strin
   const [status, setStatus] = useState("");
 
   // Fetched on mount, not on tap: the render takes 1–4 s and iOS drops the tap's permission to share by then.
-  // shortcut: one render per mounted CardActions; render on demand if the Logbook shows many entries.
+  // Cached per page, so reopening the share sheet doesn't render the card again.
   useEffect(() => {
     let live = true;
-    fetch(url(SHARED))
-      .then((res) => {
-        if (!res.ok) throw new Error(`card ${res.status}`);
-        return res.blob();
-      })
-      .then((blob) => live && setFile(new File([blob], name(SHARED), { type: "image/png" })))
+    cardFile(url(SHARED), name(SHARED))
+      .then((f) => live && setFile(f))
       .catch(() => live && setFailed(true));
     return () => {
       live = false;

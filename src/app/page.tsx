@@ -94,7 +94,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
 
   const menu = (
     <>
-      <MenuLink href="/notes" title="Notes left for you" sub={inbox.length ? "What your gym said while you were away." : "None yet. When your gym misses you, it'll leave one."} badge={newNotes ? `${newNotes} new` : inbox.length ? String(inbox.length) : undefined} />
+      <MenuLink href={`/notes?since=${lifter.lastSeenAt.getTime()}`} title="Notes left for you" sub={inbox.length ? "What your gym said while you were away." : "None yet. When your gym misses you, it'll leave one."} badge={newNotes ? `${newNotes} new` : inbox.length ? String(inbox.length) : undefined} />
       <TextsSwitch />
       <h3 className="menu-label">Your data</h3>
       <p className="row account">

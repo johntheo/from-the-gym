@@ -1,0 +1,89 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { lifters } from "@/db/schema";
+import { decrypt, encrypt } from "./crypto";
+
+// Endpoints do guia OAuth em developers.hevy.com/docs (a Hevy não tem endpoint de revogação).
+export const HEVY_AUTHORIZE_URL = "https://hevy.com/oauth/authorize";
+export const HEVY_TOKEN_URL = "https://hevy.com/api/token";
+const EXPIRY_MARGIN_MS = 60_000;
+
+type TokenResponse = {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  user_id: string; // só na troca do code; o refresh não devolve
+  username: string;
+};
+
+export function authorizeUrl(state: string): string {
+  const url = new URL(HEVY_AUTHORIZE_URL);
+  url.searchParams.set("client_id", process.env.HEVY_CLIENT_ID ?? "");
+  url.searchParams.set("redirect_uri", process.env.HEVY_REDIRECT_URI ?? "");
+  url.searchParams.set("state", state);
+  return url.toString();
+}
+
+async function postToken(params: Record<string, string>): Promise<TokenResponse> {
+  const res = await fetch(HEVY_TOKEN_URL, {
+    method: "POST",
+    body: new URLSearchParams({
+      ...params,
+      client_id: process.env.HEVY_CLIENT_ID ?? "",
+      client_secret: process.env.HEVY_CLIENT_SECRET ?? "",
+    }),
+  });
+  // Não inclui o corpo da resposta no erro: pode ecoar tokens ou o secret em logs.
+  if (!res.ok) throw new Error(`Hevy token endpoint: HTTP ${res.status}`);
+  return res.json();
+}
+
+function tokenColumns(t: TokenResponse) {
+  return {
+    accessToken: encrypt(t.access_token),
+    refreshToken: encrypt(t.refresh_token),
+    accessTokenExpiresAt: new Date(Date.now() + t.expires_in * 1000),
+  };
+}
+
+/** Troca o code do callback por tokens e cria (ou reconecta) o lifter. Devolve o id do lifter. */
+export async function connectLifter(code: string): Promise<string> {
+  const t = await postToken({ grant_type: "authorization_code", code });
+  const values = { hevyUserId: t.user_id, username: t.username, ...tokenColumns(t) };
+  const [row] = await db
+    .insert(lifters)
+    .values(values)
+    .onConflictDoUpdate({ target: lifters.hevyUserId, set: values })
+    .returning({ id: lifters.id });
+  return row.id;
+}
+
+/**
+ * Access token válido do lifter. Se expirou, faz refresh numa transação com a linha travada
+ * (o refresh token é de uso único: dois refreshes simultâneos derrubariam a conexão) e grava o
+ * token novo antes de devolver o access token.
+ */
+export async function getAccessToken(lifterId: string): Promise<string> {
+  return db.transaction(async (tx) => {
+    const [l] = await tx.select().from(lifters).where(eq(lifters.id, lifterId)).for("update");
+    if (!l) throw new Error("lifter não encontrado");
+    if (l.accessTokenExpiresAt.getTime() - EXPIRY_MARGIN_MS > Date.now()) return decrypt(l.accessToken);
+
+    const t = await postToken({ grant_type: "refresh_token", refresh_token: decrypt(l.refreshToken) });
+    await tx.update(lifters).set(tokenColumns(t)).where(eq(lifters.id, lifterId));
+    return t.access_token;
+  });
+}
+
+/** Disconnect & delete everything: apaga o lifter (e, por cascade, tudo dele). */
+export async function deleteLifter(lifterId: string): Promise<void> {
+  await db.delete(lifters).where(eq(lifters.id, lifterId));
+}
+
+export async function getLifter(lifterId: string) {
+  const [l] = await db
+    .select({ id: lifters.id, username: lifters.username })
+    .from(lifters)
+    .where(eq(lifters.id, lifterId));
+  return l ?? null;
+}

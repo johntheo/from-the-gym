@@ -5,6 +5,7 @@ import { generateRequestDetails, generateVAPIDKeys } from "web-push";
 import { db } from "@/db";
 import { entries, exerciseTemplates, lifters, pushSubscriptions, workouts } from "@/db/schema";
 import { benchBro } from "@/facts/personas/bench-bro";
+import { dayKey } from "@/lib/days";
 import { NOTE_MAX_CHARS } from "@/writer/writer";
 import { checkSubscription, runRecados, sendRecado, webPush, type Push } from "./recados";
 
@@ -122,7 +123,8 @@ describe("job diário: só os lifters pedidos e um recado por dia entre os 3 cro
   it("Tóquio recebe no cron das 01:00 UTC (10h lá) e não de novo às 09:00 e 17:00", async () => {
     const tokyo = await lifter({ daysAgo: [10, 12, 14, 16], timeZone: "Asia/Tokyo" });
     const push = vi.fn<Push>(async () => 201);
-    const day = noon.getTime() - 12 * 3600_000;
+    // The recado is saved at the real now(): the crons run on today in Tokyo, or after 15:00 UTC (already tomorrow there) the second one sends again.
+    const day = Date.parse(`${dayKey(new Date(), "Asia/Tokyo")}T00:00:00Z`); // 01:00 and 09:00 UTC of this date: 10h and 18h of Tokyo's today
     for (const h of [1, 9, 17]) await runRecados(new Date(day + h * 3600_000), { llm: null, push, lifterIds: [tokyo.id] });
     expect(push).toHaveBeenCalledOnce();
     expect(await notes(tokyo.id)).toHaveLength(1);

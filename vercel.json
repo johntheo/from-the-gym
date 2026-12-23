@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then pnpm db:migrate; fi && pnpm build",
   "crons": [
     { "path": "/cron/retention", "schedule": "0 4 * * *" },
     { "path": "/cron/recados", "schedule": "0 1 * * *" },

@@ -171,6 +171,12 @@ export function title(workouts: HevyWorkout[]) {
   return { latest: sorted.at(-1)!.title, mostCommon: { title: top, count }, totalWorkouts: workouts.length };
 }
 
+// Hevy's equipment suffixes. Only these go: "(100 kg each)" or "(three!)" in a text are the lifter's, and stay.
+const EQUIPMENT = /\s*\((?:Barbell|Dumbbells?|Machine|Cable|Smith Machine|Kettlebells?|Band|Resistance Band|Bodyweight|Plate|Suspension|EZ Bar|Trap Bar|Landmine)\)/gi;
+
+/** "Bench Press (Barbell)" → "Bench Press": Hevy's equipment in parentheses reads like a form field. Used by the writer and the cards. */
+export const exerciseName = (title: string) => title.replace(EQUIPMENT, "").trim() || title;
+
 export function extractFacts({ workouts, templates, now, timeZone }: FactsInput) {
   return {
     crutch: crutch(workouts),
@@ -183,6 +189,8 @@ export function extractFacts({ workouts, templates, now, timeZone }: FactsInput)
     warmup: warmup(workouts),
     frozenLoad: frozenLoad(workouts),
     title: title(workouts),
+    /** Names the lifter typed for their own exercises: kept out of the LLM prompt (src/writer). Not a fact on its own. */
+    customExercises: templates.filter((t) => t.is_custom).map((t) => t.title),
   };
 }
 

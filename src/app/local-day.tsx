@@ -1,16 +1,6 @@
-"use client";
+import { dayLabel } from "@/lib/zone";
 
-import { useSyncExternalStore } from "react";
-
-// Same short form as dayLabel in logbook-view ("Mon, Nov 30"); that one is UTC, for the server and the card.
-const day = (d: Date, timeZone?: string) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone });
-const noop = () => () => {};
-
-/**
- * The day in the lifter's own zone. The server renders in UTC (a page written at 23:30 UTC is already "tomorrow"
- * there); hydration starts from that and React then renders the browser's zone.
- */
-export function LocalDay({ date }: { date: Date }) {
-  const label = useSyncExternalStore(noop, () => day(date), () => day(date, "UTC"));
-  return <time dateTime={date.toISOString()}>{label}</time>;
+/** The page's day in the lifter's zone (push ?? tz cookie ?? UTC, src/lib/zone), the same day the card shows. Server-rendered: no swap on hydration. */
+export function LocalDay({ date, timeZone }: { date: Date; timeZone?: string }) {
+  return <time dateTime={date.toISOString()}>{dayLabel(date, timeZone)}</time>;
 }

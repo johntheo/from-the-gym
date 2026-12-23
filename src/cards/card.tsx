@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { CAST, type CharacterId, type Role, characterSvg } from "@/cast/art";
+import { exerciseName } from "@/facts/facts";
+import { dayOf } from "@/lib/zone";
 
 // Página do diário as an image (Satori): 1:1 for Hevy (it shrinks everything to fit 800x800), 9:16 for stories.
 // Caderno do armário (docs/SPEC.md#visual, tokens from docs/brand/ui-identity.md): a ruled paper note on the locker green,
@@ -9,7 +11,7 @@ import { CAST, type CharacterId, type Role, characterSvg } from "@/cast/art";
 
 export const FORMATS = ["1x1", "9x16"] as const;
 export type CardFormat = (typeof FORMATS)[number];
-export type CardEntry = { text: string; character: string; role: string; createdAt: Date };
+export type CardEntry = { text: string; character: string; role: string; createdAt: Date; timeZone?: string };
 
 // Tokens from docs/brand/ui-identity.md (Satori can't read CSS variables, so the values are repeated here).
 const INK = "#1D2A4A";
@@ -25,23 +27,64 @@ const LOGO_RATIO = 381.96 / 92; // viewBox of brand/logo-lockup-horizontal-on-da
 
 // Everything in card pixels. The note is the paper; the locker green shows around it and holds the logo.
 // 1:1: text stays ≥150px from the sides, so Instagram's 3:4 profile grid doesn't crop it.
-// 9:16: art and tape stay out of the top and bottom 270px, where the Stories UI sits; the logo ends above the last 250px.
+// 9:16: art and tape stay out of the top and bottom 270px, where the Stories UI sits; the logo ends ~330px above the bottom, clear of the reply bar.
 export const LAYOUT = {
   "1x1": {
     width: 1080, height: 1080, note: { top: 36, bottom: 930 }, left: 156, right: 150,
-    art: 200, artTop: 72, rulesFrom: 336, sizes: [88, 76, 62], date: 60, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
+    art: 200, artTop: 72, rulesFrom: 336, maxSize: 88, date: 60, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
   },
   "9x16": {
-    width: 1080, height: 1920, note: { top: 36, bottom: 1520 }, left: 156, right: 100,
-    art: 300, artTop: 290, rulesFrom: 660, sizes: [104, 92, 80], date: 80, name: 44, tape: 40, tapeTop: 1482, logo: 72, logoTop: 1590,
+    width: 1080, height: 1920, note: { top: 36, bottom: 1440 }, left: 156, right: 100,
+    art: 300, artTop: 290, rulesFrom: 660, maxSize: 104, date: 80, name: 44, tape: 40, tapeTop: 1402, logo: 72, logoTop: 1510,
   },
 } as const;
 const BORDER = 36;
 
-/** Handwriting size for the entry: shorter texts get bigger letters. Entries are ≤45 words (src/writer). */
+// Reenie Beanie advance widths, in hundredths of an em, for ASCII 32–126 (read from src/cards/fonts/ReenieBeanie.ttf).
+// Anything else counts as the widest glyph. Satori has no measuring API, so the card estimates the wrap from these.
+const ADVANCE = [
+  41, 23, 23, 64, 37, 63, 33, 18, 24, 29, 34, 32, 18, 26, 14, 31, 36, 29, 37, 37, 40, 35, 30, 39, 42, 40, 20, 20, 47, 39, 46, 39,
+  53, 41, 57, 52, 45, 37, 34, 47, 38, 52, 37, 47, 38, 51, 47, 40, 36, 49, 51, 46, 43, 40, 33, 56, 41, 31, 56, 37, 31, 55, 58, 32,
+  27, 49, 33, 37, 36, 35, 39, 33, 38, 16, 16, 40, 21, 52, 35, 28, 38, 30, 32, 31, 32, 37, 28, 39, 37, 28, 41, 42, 41, 46, 56,
+];
+const WIDEST = 64;
+const SAFETY = 1.05; // rendering and kerning drift
+const wordEm = (word: string) => [...word].reduce((em, ch) => em + (ADVANCE[ch.charCodeAt(0) - 32] ?? WIDEST), 0) / 100;
+
+const lineHeight = (size: number) => Math.round(size * 1.05);
+const gap = (size: number) => Math.round(size * 0.26);
+
+/** Where the handwriting ends (card px) at this size: greedy wrap, like Satori's flex-wrap, with the font's real letter widths. */
+export function textBottom(text: string, size: number, format: CardFormat): number {
+  const L = LAYOUT[format];
+  const width = L.width - L.left - L.right;
+  let lines = 1;
+  let x = 0;
+  splitForCircle(text).forEach(({ word, circled }) => {
+    const w = wordEm(word) * SAFETY * size + (circled ? size * 0.24 : 0);
+    if (w > width) {
+      // break-all: a word longer than the line takes lines of its own
+      lines += (x ? 1 : 0) + Math.ceil(w / width) - 1;
+      x = w % width;
+    } else if (x && x + gap(size) + w > width) {
+      lines++;
+      x = w;
+    } else x += (x ? gap(size) : 0) + w;
+  });
+  const line = lineHeight(size);
+  return L.rulesFrom - Math.round(line * 0.72) + lines * line;
+}
+
+// Reenie Beanie never under 28 px (ui-identity.md) once the card is seen 390 px wide: 28 × 1080 / 390.
+// The writer keeps entries short enough for it (ENTRY_MAX_CHARS); older, longer pages shrink further rather than run off the paper.
+export const MIN_SIZE = 78;
+
+/** Handwriting size for the entry: the biggest that ends above the tape (QA 39), never cut. */
 export function entryFontSize(text: string, format: CardFormat): number {
-  const [big, mid, small] = LAYOUT[format].sizes;
-  return text.length <= 110 ? big : text.length <= 190 ? mid : small;
+  const { maxSize, tapeTop } = LAYOUT[format];
+  let size = maxSize;
+  while (size > 24 && textBottom(text, size, format) > tapeTop - 12) size -= 2; // 12: the tape's tilt
+  return size;
 }
 
 // shortcut: circles the first number in the text; the entry row doesn't keep keyNumber(), and the
@@ -52,7 +95,6 @@ export function splitForCircle(text: string): { word: string; circled: boolean }
   return words.map((word, j) => ({ word, circled: j === i }));
 }
 
-const date = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
 let fonts: Promise<{ name: string; data: Buffer; weight: 400; style: "normal" }[]> | undefined;
 const loadFonts = () =>
@@ -80,8 +122,9 @@ const loadLogo = () =>
 
 export async function cardImage(entry: CardEntry, format: CardFormat, headers?: HeadersInit): Promise<ImageResponse> {
   const L = LAYOUT[format];
-  const size = entryFontSize(entry.text, format);
-  const line = Math.round(size * 1.05);
+  const text = exerciseName(entry.text); // pages written before the writer dropped "(Barbell)"
+  const size = entryFontSize(text, format);
+  const line = lineHeight(size);
   const character = CAST.find((c) => c.id === entry.character);
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
   const rules = Array.from({ length: Math.floor((L.note.bottom - L.rulesFrom) / line) + 1 }, (_, i) => L.rulesFrom + i * line);
@@ -106,7 +149,7 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
           <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={L.art} height={L.art} alt="" />
           <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{date(entry.createdAt)}</div>
+            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{dayOf(entry.createdAt, entry.timeZone)}</div>
             <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
               {(character?.name ?? entry.character).toUpperCase()}
             </div>
@@ -117,11 +160,11 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
         <div
           style={{
             position: "absolute", left: L.left, width: textWidth, top: L.rulesFrom - Math.round(line * 0.72),
-            display: "flex", flexWrap: "wrap", columnGap: Math.round(size * 0.26),
+            display: "flex", flexWrap: "wrap", columnGap: gap(size),
             fontFamily: "Reenie Beanie", fontSize: size, lineHeight: `${line}px`,
           }}
         >
-          {splitForCircle(entry.text).map(({ word, circled }, i) =>
+          {splitForCircle(text).map(({ word, circled }, i) =>
             circled ? (
               <div key={i} style={{ display: "flex", position: "relative", padding: `0 ${Math.round(size * 0.12)}px` }}>
                 {word}

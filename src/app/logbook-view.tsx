@@ -3,16 +3,15 @@ import { CardActions, PlaneIcon } from "@/cards/card-actions";
 import { CAST, characterSvg, type CharacterId, type Role } from "@/cast/art";
 import { FEW_WORKOUTS } from "@/cast/casting";
 import type { ReactNode } from "react";
+import { dayLabel } from "@/lib/zone";
 import { LocalDay } from "./local-day";
 import { Sheet } from "./sheet";
 
-/** `sub`: the line under the name; a saved page shows its date there. */
-type Slip = { id?: string; character: string; role: string; text: string; createdAt?: Date; sub?: ReactNode };
+/** `sub`: the line under the name; a saved page shows its date there. `timeZone`: the lifter's, so the date matches the card (src/lib/zone). */
+type Slip = { id?: string; character: string; role: string; text: string; createdAt?: Date; sub?: ReactNode; timeZone?: string };
 
 export const nameOf = (id: string) => CAST.find((c) => c.id === id)?.name ?? id;
 
-// Same UTC date as the card (src/cards/card.tsx), short: "Mon, Nov 30".
-export const dayLabel = (d: Date) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 // shortcut: circles the first standalone number (skips ordinals like "19th"), usually the fact's number; store the number with the entry if the LLM keeps leading with dates.
 function Circled({ text }: { text: string }) {
@@ -28,8 +27,8 @@ function Circled({ text }: { text: string }) {
 }
 
 /** The character's doodle (our own rough.js SVG, no user input), who wrote it, and the entry. */
-function SlipBody({ character, role, text, createdAt, sub }: Slip) {
-  const line = sub ?? (createdAt && dayLabel(createdAt));
+function SlipBody({ character, role, text, createdAt, sub, timeZone }: Slip) {
+  const line = sub ?? (createdAt && dayLabel(createdAt, timeZone));
   return (
     <>
       <span aria-hidden dangerouslySetInnerHTML={{ __html: characterSvg(character as CharacterId, role as Role) }} />
@@ -54,7 +53,7 @@ function Bilhete({ stamp, ...slip }: Slip & { stamp?: string }) {
       {slip.id && slip.createdAt && (
         <div className="slip-foot">
           <Sheet title="Send this page" label={`Share ${name}'s page`} buttonClass="share-link" button={<><PlaneIcon /><span>Share</span></>} lazy event="share_open">
-            <CardActions entryId={slip.id} createdAt={slip.createdAt} caption={<>{name} · {slip.sub ?? dayLabel(slip.createdAt)}</>} />
+            <CardActions entryId={slip.id} createdAt={slip.createdAt} caption={<>{name} · {slip.sub ?? dayLabel(slip.createdAt, slip.timeZone)}</>} />
           </Sheet>
         </div>
       )}
@@ -152,7 +151,7 @@ export function ExampleStack({ entries, after }: { entries: Slip[]; after?: Reac
  * day in the lifter's zone; the first trio ("Your first page") at the end. 0 workouts: the joke about nothing; 1–3: a nudge.
  * `pagesTotal`: how many pages exist, when only the newest are passed.
  */
-export function Logbook({ entries, workoutCount, pages = [], pagesTotal = pages.length }: { entries: Slip[]; workoutCount: number; pages?: Slip[]; pagesTotal?: number }) {
+export function Logbook({ entries, workoutCount, pages = [], pagesTotal = pages.length, timeZone }: { entries: Slip[]; workoutCount: number; pages?: Slip[]; pagesTotal?: number; timeZone?: string }) {
   if (!workoutCount) {
     return (
       <section aria-labelledby="logbook">
@@ -178,7 +177,7 @@ export function Logbook({ entries, workoutCount, pages = [], pagesTotal = pages.
       {pages.length > 0 && (
         <ul className="slips">
           {pages.map((p) => (
-            <Bilhete key={p.id} {...p} sub={p.createdAt && <LocalDay date={p.createdAt} />} />
+            <Bilhete key={p.id} {...p} timeZone={timeZone} sub={p.createdAt && <LocalDay date={p.createdAt} timeZone={timeZone} />} />
           ))}
         </ul>
       )}
@@ -195,11 +194,11 @@ export function Logbook({ entries, workoutCount, pages = [], pagesTotal = pages.
 }
 
 /** Recados (notes) as bilhetes, newest first. A recado has no page or card, so no Share. */
-export function NoteStack({ notes, since }: { notes: { id: string; character: string; text: string; createdAt: Date }[]; since: Date }) {
+export function NoteStack({ notes, since, timeZone }: { notes: { id: string; character: string; text: string; createdAt: Date }[]; since: Date; timeZone?: string }) {
   return (
     <ul className="slips">
       {notes.map((n) => (
-        <Bilhete key={n.id} character={n.character} role="needy" text={n.text} sub={n.createdAt > since ? `${dayLabel(n.createdAt)} · new` : dayLabel(n.createdAt)} />
+        <Bilhete key={n.id} character={n.character} role="needy" text={n.text} sub={n.createdAt > since ? `${dayLabel(n.createdAt, timeZone)} · new` : dayLabel(n.createdAt, timeZone)} />
       ))}
     </ul>
   );

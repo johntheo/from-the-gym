@@ -2,17 +2,19 @@ import { CAST, type Role } from "@/cast/art";
 import type { Casting } from "@/cast/casting";
 import { db } from "@/db";
 import { entries } from "@/db/schema";
-import type { Facts } from "@/facts/facts";
+import { exerciseName, type Facts } from "@/facts/facts";
 
 // Escritor: turns one casting (fact + character + role) into an entry or a recado.
 // Rules from VOICE.md (prototype/diario-equipamento): the exact number, ≤45 words, "you", English, never the body.
-// The LLM only ever sees the one fact; if it can't get it right in 3 tries, the character's ready-made text is used.
+// The LLM only ever sees the one fact (promptFact: no workout titles or custom exercise names); if it can't get it right in 3 tries, the character's ready-made text is used.
 
 export type Kind = "entry" | "note";
 export type Llm = (prompt: { system: string; user: string }) => Promise<string>;
 export type Written = { casting: Casting; kind: Kind; text: string; source: "llm" | "fallback" };
 
 export const ENTRY_MAX_WORDS = 45;
+// Past this the 1:1 card's handwriting drops under MIN_SIZE (78 px; ~180 characters fit, src/cards/card.tsx).
+export const ENTRY_MAX_CHARS = 170;
 export const NOTE_MAX_CHARS = 110;
 const ATTEMPTS = 3;
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -102,11 +104,33 @@ export function checkText(text: string, number: string, kind: Kind, fact?: unkno
     if (scenery.length) return `it invents a time of day or weather (${scenery.join(", ")}) that is not in the fact`;
   }
   if (kind === "entry" && text.trim().split(/\s+/).length > ENTRY_MAX_WORDS) return `it must be at most ${ENTRY_MAX_WORDS} words`;
+  if (kind === "entry" && text.length > ENTRY_MAX_CHARS) return `it must be at most ${ENTRY_MAX_CHARS} characters`;
   if (kind === "note" && text.length > NOTE_MAX_CHARS) return `it must be at most ${NOTE_MAX_CHARS} characters`;
   if (BODY.test(text)) return "it must never mention the body, weight or appearance";
   const gendered = [...text.matchAll(GENDERED)].filter((m) => !inFactName(text, m.index, m[0].length, fact));
   if (!/\byou/i.test(text) || gendered.length) return 'it must speak to the lifter as "you", with no gendered words';
   return null;
+}
+
+/**
+ * The fact as the LLM sees it: numbers, dates and standard exercise names only. Workout titles and the names of
+ * the lifter's own (custom) exercises are free text they typed, so they never leave (privacy page: "only short facts").
+ */
+export function promptFact({ fact }: Casting, f: Facts): unknown {
+  const ex = (title: string) => (f.customExercises.includes(title) ? "a custom exercise" : exerciseName(title));
+  const p = {
+    crutch: () => f.crutch && { title: ex(f.crutch.title), workouts: f.crutch.workouts, totalWorkouts: f.crutch.totalWorkouts },
+    abandoned: () => f.abandoned && { ...f.abandoned, templateId: undefined, title: ex(f.abandoned.title) },
+    swapped: () => f.swapped && { ...f.swapped, from: ex(f.swapped.from), to: ex(f.swapped.to) },
+    frozenLoad: () => f.frozenLoad && { ...f.frozenLoad, templateId: undefined, title: ex(f.frozenLoad.title) },
+    durationPerSet: () => f.durationPerSet && { minutes: f.durationPerSet.minutes, sets: f.durationPerSet.sets, secondsPerSet: f.durationPerSet.secondsPerSet },
+    title: () => f.title && { mostCommon: { count: f.title.mostCommon.count }, totalWorkouts: f.title.totalWorkouts },
+    longestGap: () => f.longestGap,
+    weekdays: () => f.weekdays,
+    muscles: () => f.muscles,
+    warmup: () => f.warmup,
+  }[fact]();
+  return JSON.parse(JSON.stringify(p)); // drops the undefined keys
 }
 
 // Hevy titles can be ~100 chars; clip at a word so the recado fits NOTE_MAX_CHARS and the entry the word limit.
@@ -128,15 +152,15 @@ export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
   const me = name(c);
   const t: Record<Casting["type"], () => [entry: string, note: string]> = {
     crutch: () => [
-      `${n} of your ${f.crutch!.totalWorkouts} workouts had me in them. ${clip(f.crutch!.title)}. You call it routine. I call it us. Don't you dare try something new.`,
+      `${n} of your ${f.crutch!.totalWorkouts} workouts had me in them. ${clip(exerciseName(f.crutch!.title))}. You call it routine. I call it us. Don't you dare try something new.`,
       `${n} workouts together. You're coming back today, right?`,
     ],
     swapped: () => [
-      `${n} sessions we had, you and me. Then you met ${clip(f.swapped!.to)}. You didn't even say goodbye. I hope you're happy. I'm not.`,
+      `${n} sessions we had, you and me. Then you met ${clip(exerciseName(f.swapped!.to))}. You didn't even say goodbye. I hope you're happy. I'm not.`,
       `${n} sessions, and you left me. I'm still here.`,
     ],
     abandoned: () => [
-      `${n} days since you last did ${clip(f.abandoned!.title)} with me. ${f.abandoned!.workouts} times you came back. Then nothing. If anyone asks, tell them I was good to you.`,
+      `${n} days since you last did ${clip(exerciseName(f.abandoned!.title))} with me. ${f.abandoned!.workouts} times you came back. Then nothing. If anyone asks, tell them I was good to you.`,
       `${n} days. Still here. Still waiting for you.`,
     ],
     longestGap: () => [
@@ -158,7 +182,7 @@ export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
       `${n} sets. Just saying hi. You never do.`,
     ],
     frozenLoad: () => [
-      `${f.frozenLoad!.weightKg} kg for ${f.frozenLoad!.reps}. ${n} sessions in a row. Same ${clip(f.frozenLoad!.title)}. I'm not saying you should add a plate. I'm just saying you could.`,
+      `${f.frozenLoad!.weightKg} kg for ${f.frozenLoad!.reps}. ${n} sessions in a row. Same ${clip(exerciseName(f.frozenLoad!.title))}. I'm not saying you should add a plate. I'm just saying you could.`,
       `${n} sessions at ${f.frozenLoad!.weightKg} kg. Are you feeling brave today?`,
     ],
     warmup: () => [
@@ -181,7 +205,7 @@ const SYSTEM = `You write one short diary line in the voice of a gym character (
 Rules:
 - Use the one fact given, with its exact number written in digits. Every number you write must come from the fact, and never spell numbers out in words.
 - Never invent anything the fact doesn't say: no day of the week, date, month, time of day, weather (rain, snow, the cold), place, other people or events. Only name a day or month if the fact contains it.
-- Entry: at most ${ENTRY_MAX_WORDS} words, ending with a twist (the last sentence changes the meaning). Note (recado): one notification line, at most ${NOTE_MAX_CHARS} characters.
+- Entry: at most ${ENTRY_MAX_WORDS} words and ${ENTRY_MAX_CHARS} characters, ending with a twist (the last sentence changes the meaning). Note (recado): one notification line, at most ${NOTE_MAX_CHARS} characters.
 - Specific beats adjectives: counts, dates, exercise names.
 - Never talk about appearance, weight, the body or body composition. The joke is about training behaviour.
 - Speak to the lifter in second person ("you"). Never "he", "she" or gendered words (man, woman, guy, girl, dame).
@@ -198,7 +222,7 @@ function prompt(c: Casting, f: Facts, kind: Kind, n: string, rejected?: { text: 
     `character: ${name(c)}`,
     `voice: ${VOICES[c.role]}`,
     `kind: ${kind}`,
-    `fact (${c.type}): ${JSON.stringify(f[c.fact])}`,
+    `fact (${c.type}): ${JSON.stringify(promptFact(c, f))}`,
     `The text must contain the number ${n} in digits.`,
     rejected && `Your previous attempt was rejected because ${rejected.reason}: "${rejected.text}"`,
   ];
@@ -212,7 +236,7 @@ export async function write(c: Casting, f: Facts, kind: Kind, llm: Llm | null = 
   for (let i = 0; llm && i < ATTEMPTS; i++) {
     try {
       const text = (await llm(prompt(c, f, kind, n, rejected))).trim().replace(/^"([\s\S]*)"$/, "$1");
-      const reason = checkText(text, n, kind, f[c.fact]);
+      const reason = checkText(text, n, kind, promptFact(c, f));
       if (!reason) return { casting: c, kind, text, source: "llm" };
       rejected = { text, reason };
     } catch (err) {

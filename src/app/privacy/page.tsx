@@ -38,7 +38,8 @@ export default function Privacy() {
       <ul>
         <li>
           <strong>AI:</strong> to write the diary we send OpenRouter and Anthropic (the maker of Claude) only short facts,
-          like &ldquo;0 of 212 sets were legs&rdquo;. Never your workouts, your name or your Hevy login.
+          like &ldquo;0 of 212 sets were legs&rdquo;, with Hevy&rsquo;s standard exercise names. Never your workouts, the
+          titles or names you typed, your name or your Hevy login.
         </li>
         <li>
           <strong>Hevy:</strong> if you tap &ldquo;Add to my Hevy workout&rdquo;, the card is saved in your Hevy account. It

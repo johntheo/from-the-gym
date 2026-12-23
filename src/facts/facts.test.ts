@@ -86,6 +86,8 @@ describe("conta nova (2 treinos)", () => {
 
 describe("conta vazia", () => {
   it("não gera nenhum fato", () => {
-    expect(Object.values(extractFacts(emptyAccount)).every((fact) => fact === null)).toBe(true);
+    const { customExercises, ...facts } = extractFacts(emptyAccount);
+    expect(Object.values(facts).every((fact) => fact === null)).toBe(true);
+    expect(customExercises).toEqual([]);
   });
 });

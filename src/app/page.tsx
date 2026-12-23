@@ -6,6 +6,8 @@ import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { daysLeft } from "@/lib/retention";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { lifterZone } from "@/lib/entry";
+import { TZ_COOKIE } from "@/lib/zone";
 import { diaryPages, ensureLogbook, exampleLogbook, recados } from "@/logbook/logbook";
 import { AppBar, MenuLink, OutMenu } from "./app-bar";
 import { ConnectHevy } from "./connect-hevy";
@@ -25,7 +27,8 @@ type Params = Promise<{ error?: string; erased?: string }>;
 const TOKEN_WAIT_MS = 1_500;
 
 async function Connection({ searchParams }: { searchParams: Params }) {
-  const lifterId = verifySession((await cookies()).get(SESSION_COOKIE)?.value);
+  const jar = await cookies();
+  const lifterId = verifySession(jar.get(SESSION_COOKIE)?.value);
   const lifter = lifterId ? await getLifter(lifterId) : null;
   const params = await searchParams;
   const error = ERRORS[params.error ?? ""];
@@ -85,7 +88,9 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   const tokenFailed = !!lifter.tokenFailedAt || syncError instanceof TokenRejected;
   // Read before markSeen moves lastSeenAt: notes left since the last visit are new.
   after(() => markSeen(lifter.id).catch((err) => console.error("markSeen falhou", err)));
-  const [logbook, diary, inbox] = await Promise.all([ensureLogbook(lifter.id), diaryPages(lifter.id), recados(lifter.id)]);
+  const [logbook, diary, inbox, timeZone] = await Promise.all([
+    ensureLogbook(lifter.id), diaryPages(lifter.id), recados(lifter.id), lifterZone(lifter.id, jar.get(TZ_COOKIE)?.value),
+  ]);
 
   const newNotes = inbox.filter((r) => r.createdAt > lifter.lastSeenAt).length;
 
@@ -158,7 +163,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
           </Erased>
         )}
         {/* Without the history, "0 workouts" would be a lie: the notes above say why. */}
-        {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} pages={diary.pages} pagesTotal={diary.total} />}
+        {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} pages={diary.pages} pagesTotal={diary.total} timeZone={timeZone} />}
       </main>
     </>
   );

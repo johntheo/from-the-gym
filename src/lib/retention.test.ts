@@ -34,6 +34,8 @@ const testIds = ["rettest-old", "rettest-edge", "rettest-new"];
 
 beforeEach(() => {
   vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+  vi.stubEnv("HEVY_CLIENT_ID", "client-id-de-teste");
+  vi.stubEnv("HEVY_CLIENT_SECRET", "client-secret-de-teste");
 });
 
 afterEach(async () => {

@@ -293,7 +293,7 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .stamp { margin: 0 0 var(--space-4); }
 
 .muted { font-size: var(--text-xs); color: var(--ink-muted); }
-.stack > .muted, .stack > p { color: var(--chalk); }
+.stack > .muted, .stack > p:not(.tape) { color: var(--chalk); } /* the tape keeps its --ink (the /example stamp) */
 details summary { cursor: pointer; }
 .recado-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-6); }
 .recado-actions p { flex-basis: 100%; margin: 0; }

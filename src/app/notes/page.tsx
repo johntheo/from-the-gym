@@ -11,6 +11,7 @@ import { recados } from "@/logbook/logbook";
 import { AppBar } from "../app-bar";
 import { LoadingStack, LooseNote, NoteStack } from "../logbook-view";
 import { MarkNotesRead, RecadoButtons } from "../recado-buttons";
+import { Revalidate } from "../revalidate";
 
 export const metadata: Metadata = { title: "Notes left for you · From the Gym" };
 
@@ -30,6 +31,7 @@ export async function Notes({ searchParams }: { searchParams: Params }) {
   const [inbox, timeZone] = await Promise.all([recados(lifter.id), lifterZone(lifter.id, jar.get(TZ_COOKIE)?.value)]);
   return (
     <>
+      <Revalidate stamp={crypto.randomUUID()} />
       <div className="note">
         <RecadoButtons />
       </div>

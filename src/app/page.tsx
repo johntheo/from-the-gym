@@ -16,6 +16,7 @@ import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
 import { ErrorNote, ExampleStack, HevyAlert, LoadingStack, Logbook, LooseNote } from "./logbook-view";
 import { TextsSwitch } from "./recado-buttons";
+import { Revalidate } from "./revalidate";
 
 const ERRORS: Record<string, string> = {
   denied: "You didn't connect Hevy. Nothing was saved.",
@@ -137,6 +138,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   return (
     <>
       <AppBar menu={menu} newNotes={newNotes} />
+      <Revalidate stamp={crypto.randomUUID()} />
       <main className="stack">
         <h1 className="sr-only">From the Gym</h1>
         {tokenFailed ? (

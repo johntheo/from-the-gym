@@ -3,6 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "From the Gym",
   description: "Your gym keeps a diary about you.",
+  metadataBase: new URL("https://fromthegym.app"),
+  icons: { icon: [{ url: "/favicon.ico", sizes: "32x32" }, { url: "/icon.svg", type: "image/svg+xml" }], apple: "/apple-touch-icon.png" },
+  openGraph: { images: [{ url: "/og.png", width: 1200, height: 630, alt: "From the Gym: Your gym keeps a diary about you." }] },
+  twitter: { card: "summary_large_image", images: ["/og.png"] },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

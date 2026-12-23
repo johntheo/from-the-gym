@@ -8,9 +8,9 @@ export default function NotFound() {
   return (
     <main style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
       <h1>Not here</h1>
-      <LockerNote role="noir" text="This page isn't in your diary. I checked every shelf. Twice." />
+      <LockerNote role="noir" text="Nothing on this shelf. I checked every one. Twice." />
       <Link href="/" style={{ alignSelf: "flex-start" }}>
-        Back to your Logbook
+        Back to the start
       </Link>
     </main>
   );

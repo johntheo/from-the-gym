@@ -8,8 +8,8 @@ const html = renderToStaticMarkup(
 
 describe("ConfirmDelete", () => {
   it("starts closed: the first press only reveals the warning", () => {
-    expect(html).toMatch(/^<details class="confirm"><summary class="danger">Erase my data<\/summary>/);
-    expect(html).not.toContain("<details class=\"confirm\" open");
+    expect(html).toMatch(/^<details class="confirm" name="danger"><summary class="danger"><span class="if-closed">Erase my data<\/span><span class="if-open">Cancel<\/span><\/summary>/);
+    expect(html).not.toMatch(/<details[^>]* open/);
   });
 
   it("keeps the POST button inside the confirmation step", () => {

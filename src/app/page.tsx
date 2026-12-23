@@ -118,7 +118,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
           <ConfirmDelete
             action="/oauth/disconnect"
             label="Disconnect & delete everything"
-            warning="This deletes everything we keep and disconnects Hevy. It can't be undone."
+            warning="Deletes your workouts, diary pages and notes here, and disconnects Hevy. Your Hevy account isn't touched. This can't be undone."
             confirm="Yes, disconnect and delete"
           />
           <p className="muted">Deletes everything we keep and disconnects Hevy.</p>

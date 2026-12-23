@@ -85,7 +85,7 @@ a.tape:hover { transform: rotate(-1deg); }
   background: var(--locker);
   color: var(--paper);
   padding: var(--space-6) var(--space-4) var(--space-4);
-  margin: 0 0 var(--space-4) calc(-1 * var(--space-2));
+  margin: 0 0 var(--space-4);
   border-radius: var(--radius);
 }
 .board h2 { color: var(--paper); margin: 0 0 var(--space-4); }
@@ -157,6 +157,12 @@ details summary { cursor: pointer; }
 }
 .confirm { margin-bottom: var(--space-3); }
 .confirm summary { list-style: none; }
+.confirm .if-open, .confirm[open] .if-closed { display: none; }
+.confirm[open] .if-open { display: inline; }
+/* Open, the warning replaces the short description below. */
+.confirm[open] + p { display: none; }
+/* The final "Yes": heavier stroke than the button that opened it, still no fill. */
+.confirm button.danger { border-width: 3px; }
 .confirm summary::-webkit-details-marker { display: none; }
 .confirm[open] > p:first-of-type { margin: var(--space-3) 0 var(--space-2); }
 .account { overflow-wrap: anywhere; }

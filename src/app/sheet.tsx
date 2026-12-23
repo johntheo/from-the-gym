@@ -70,7 +70,13 @@ export function Sheet({ title, label, buttonClass, button, lazy, event, children
         }}
         onClick={(e) => {
           // A download stays on the page, so the sheet stays open (the share sheet's card downloads).
-          if ((e.target as Element).closest("a[href]:not([download])")) closing.current = "link";
+          const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]:not([download])");
+          if (link) closing.current = "link";
+          // A plain <a> leaving the app (OAuth) can't <Link replace>: replace the sheet's entry by hand, or Back from Hevy lands on it.
+          if (link?.dataset.replace !== undefined && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+            e.preventDefault();
+            location.replace(link.href);
+          }
           if (e.target === e.currentTarget || closing.current === "link") dialog.current?.close();
         }}
       >

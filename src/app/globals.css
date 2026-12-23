@@ -45,6 +45,7 @@ body {
   color: var(--paper);
   background: var(--locker);
   font: var(--text-sm)/1.5 var(--font-type);
+  overflow-wrap: break-word; /* a 160 px viewport: a long word breaks instead of pushing the page sideways */
 }
 
 main {
@@ -73,7 +74,9 @@ a, button, summary { min-height: var(--tap); display: inline-flex; align-items: 
   min-height: var(--tap);
   background: var(--tape);
   color: var(--ink);
-  padding: var(--space-2) var(--space-6);
+  max-width: 100%; /* never wider than its column, even on a 160 px viewport */
+  box-sizing: border-box;
+  padding: var(--space-2) min(var(--space-6), 7.5vw); /* 24px from 320px up; narrower, the label keeps room inside the tape */
   transform: rotate(-2deg);
   font: var(--text-md) var(--font-type);
   text-decoration: none;

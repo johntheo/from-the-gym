@@ -143,13 +143,14 @@ export async function runRecados(now = new Date(), { lifterIds, ...opts }: { llm
 
   let sent = 0;
   for (const [lifterId, timeZone] of zones) {
-    const [ws, notes] = await Promise.all([
-      db.select({ startTime: workouts.startTime }).from(workouts).where(eq(workouts.lifterId, lifterId)),
-      db.select({ createdAt: entries.createdAt }).from(entries).where(and(eq(entries.lifterId, lifterId), eq(entries.kind, "note"))),
-    ]);
-    const why = trigger(ws.map((w) => w.startTime), now, timeZone);
-    if (!why || !canSend(notes.map((n) => n.createdAt), now, timeZone)) continue;
+    // One lifter's failure (a bad zone in the row: RangeError) skips only that lifter.
     try {
+      const [ws, notes] = await Promise.all([
+        db.select({ startTime: workouts.startTime }).from(workouts).where(eq(workouts.lifterId, lifterId)),
+        db.select({ createdAt: entries.createdAt }).from(entries).where(and(eq(entries.lifterId, lifterId), eq(entries.kind, "note"))),
+      ]);
+      const why = trigger(ws.map((w) => w.startTime), now, timeZone);
+      if (!why || !canSend(notes.map((n) => n.createdAt), now, timeZone)) continue;
       if (await sendRecado(lifterId, why, { timeZone, ...opts })) sent++;
     } catch (err) {
       console.error("recado falhou", lifterId, err);

@@ -34,18 +34,42 @@ async function ownEntry(request: NextRequest, id: string) {
   return entry ?? null;
 }
 
-// A refused refresh, a network error or a timeout becomes a 502 with a message, like any other Hevy failure.
+// A refused refresh, a network error or a timeout is null: Hevy may or may not have the request. Any answer is a Response.
 const hevy = async (lifterId: string, path: string, init: RequestInit = {}) => {
   try {
     const authorization = `Bearer ${await getAccessToken(lifterId)}`;
     return await fetch(new URL(path, HEVY_API_URL), { ...init, signal: AbortSignal.timeout(HEVY_TIMEOUT_MS), headers: { ...init.headers, authorization } });
   } catch (err) {
     console.error("attach: Hevy call failed", err);
-    return new Response(null, { status: 502 });
+    return null;
   }
 };
 
+type HevyWorkout = { id: string; title: string; start_time: string; media?: unknown[] };
+type Entry = NonNullable<Awaited<ReturnType<typeof ownEntry>>>;
+
+/** The page's workout on Hevy, or the status to fail with. */
+async function workout(entry: Entry): Promise<HevyWorkout | number> {
+  const res = await hevy(entry.lifterId, `/v1/workouts/${encodeURIComponent(entry.workoutId!)}`);
+  return res?.ok ? res.json() : (res?.status ?? 502);
+}
+
+/**
+ * After a timed-out upload (QA 36): more photos than before means it landed, so the page is added;
+ * the same count frees it for a new upload. True when it landed.
+ */
+async function settle(entry: Entry, w: HevyWorkout) {
+  const before = entry.attachPendingMedia!;
+  const landed = (w.media?.length ?? 0) > before;
+  await db
+    .update(entries)
+    .set(landed ? { attachPendingMedia: null } : { attachedAt: null, attachPendingMedia: null })
+    .where(and(eq(entries.id, entry.id), eq(entries.attachPendingMedia, before)));
+  return landed;
+}
+
 const off = (message: string) => Response.json({ error: message }, { status: 409 });
+const release = (entry: Entry) => db.update(entries).set({ attachedAt: null }).where(eq(entries.id, entry.id));
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const entry = await ownEntry(request, (await params).id);
@@ -53,9 +77,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const reason = attachOff(entry);
   if (reason) return off(reason);
 
-  const res = await hevy(entry.lifterId, `/v1/workouts/${encodeURIComponent(entry.workoutId!)}`);
-  if (!res.ok) return fail(res.status);
-  const w: { id: string; title: string; start_time: string; media?: unknown[] } = await res.json();
+  const w = await workout(entry);
+  if (typeof w === "number") return fail(w);
+  if (entry.attachPendingMedia !== null && (await settle(entry, w))) return off(attachOff({ ...entry, attachPendingMedia: null })!);
   if ((w.media?.length ?? 0) >= MAX_MEDIA) return fail(409);
   return Response.json({ workout: { id: w.id, title: w.title, startTime: w.start_time } });
 }
@@ -66,22 +90,34 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const reason = attachOff(entry);
   if (reason) return off(reason);
 
+  // The last upload timed out: check Hevy before sending the image again.
+  let known: HevyWorkout | undefined;
+  if (entry.attachPendingMedia !== null) {
+    const w = await workout(entry);
+    if (typeof w === "number") return fail(w);
+    if (await settle(entry, w)) return Response.json({ ok: true }, { status: 201 });
+    known = w;
+  }
+
   // Claim the page before uploading, so two taps (or two tabs) can't add it twice. Released if Hevy says no.
   const [claimed] = await db
     .update(entries)
     .set({ attachedAt: new Date() })
     .where(and(eq(entries.id, entry.id), isNull(entries.attachedAt)))
     .returning({ id: entries.id });
-  if (!claimed) return off(attachOff({ ...entry, attachedAt: new Date() })!);
+  if (!claimed) return off(attachOff({ ...entry, attachedAt: new Date(), attachPendingMedia: null })!);
 
-  const res = await cardImage(entry, "1x1")
-    .then((card) => card.arrayBuffer())
-    .then((png) => hevy(entry.lifterId, `/v1/workouts/${encodeURIComponent(entry.workoutId!)}/images`, { method: "POST", headers: { "content-type": "image/png" }, body: png }))
-    .catch(() => new Response(null, { status: 502 }));
-  if (res.status !== 201) {
-    // shortcut: a network error after Hevy got the bytes also releases the claim; keep it claimed on 502 if duplicates show up.
-    await db.update(entries).set({ attachedAt: null }).where(eq(entries.id, entry.id));
-    return fail(res.status);
+  // How many photos the workout has now, so a timed-out upload can be checked later.
+  const w = known ?? (await workout(entry));
+  const png = typeof w === "number" ? null : await cardImage(entry, "1x1").then((card) => card.arrayBuffer(), () => null);
+  if (typeof w === "number" || !png) {
+    await release(entry);
+    return fail(typeof w === "number" ? w : 502);
   }
-  return Response.json({ ok: true }, { status: 201 });
+  const res = await hevy(entry.lifterId, `/v1/workouts/${encodeURIComponent(entry.workoutId!)}/images`, { method: "POST", headers: { "content-type": "image/png" }, body: png });
+  if (res?.status === 201) return Response.json({ ok: true }, { status: 201 });
+  // No answer: Hevy may have the image. Keep the claim and remember the count; the next try or preview checks it.
+  if (!res) await db.update(entries).set({ attachPendingMedia: w.media?.length ?? 0 }).where(eq(entries.id, entry.id));
+  else await release(entry);
+  return fail(res?.status ?? 502);
 }

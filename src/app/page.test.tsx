@@ -18,7 +18,7 @@ vi.mock("./erased", () => ({ Erased: ({ children }: { children: ReactNode }) => 
 const { default: Home } = await import("./page");
 
 /** Renderiza a home: o Connection é async (só roda no RSC), então chamamos ele na mão. */
-async function render(params: { error?: string; erased?: string } = {}) {
+async function tree(params: { error?: string; erased?: string } = {}) {
   const resolve = async (node: ReactNode): Promise<ReactNode> => {
     if (Array.isArray(node)) return Promise.all(node.map(resolve));
     if (!isValidElement(node)) return node;
@@ -28,8 +28,16 @@ async function render(params: { error?: string; erased?: string } = {}) {
     }
     return { ...el, props: { ...el.props, children: await resolve(el.props.children) } } as ReactElement;
   };
-  return renderToStaticMarkup(await resolve(Home({ searchParams: Promise.resolve(params) })));
+  return resolve(Home({ searchParams: Promise.resolve(params) }));
 }
+const render = async (params: { error?: string; erased?: string } = {}) => renderToStaticMarkup(await tree(params));
+
+/** The first element whose children are exactly `text`. */
+const findByText = (node: ReactNode, text: string): ReactElement | undefined => {
+  if (Array.isArray(node)) return node.map((n) => findByText(n, text)).find(Boolean);
+  if (!isValidElement<{ children?: ReactNode }>(node)) return undefined;
+  return node.props.children === text ? node : findByText(node.props.children, text);
+};
 
 let lifterId: string;
 
@@ -164,6 +172,15 @@ describe("primeira visita (synced_at null) com a Hevy falhando", () => {
     }));
     const html = await render();
     expect(html).not.toContain("HEVY DIDN&#x27;T ANSWER");
+  });
+
+  it("Try again é um <a> com recarga completa, não o Link do roteador do cliente (QA 28)", async () => {
+    // O Link do Next pode mostrar a resposta antiga num duplo clique; o <a> sempre pede a página de novo.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    await firstVisit();
+    const tryAgain = findByText(await tree(), "Try again");
+    expect(tryAgain?.type).toBe("a");
+    expect(tryAgain?.props).toMatchObject({ href: "/" });
   });
 });
 

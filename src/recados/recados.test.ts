@@ -43,7 +43,7 @@ describe("assinatura do navegador", () => {
     expect(checkSubscription({ ...sub, endpoint: "https://169.254.169.254/latest" }, "UTC")).toMatch(/push service/);
     expect(checkSubscription({ ...sub, endpoint: "https://web.push.apple.com.evil.io/x" }, "UTC")).toMatch(/push service/);
     expect(checkSubscription({ endpoint: sub.endpoint }, "UTC")).toMatch(/keys/);
-    expect(checkSubscription(sub, "Mars/Olympus")).toMatch(/time zone/);
+    for (const zone of ["Mars/Olympus", "", " UTC", undefined, null]) expect(checkSubscription(sub, zone)).toMatch(/time zone/);
     expect(checkSubscription(null, "UTC")).toMatch(/endpoint/);
   });
 });
@@ -77,6 +77,18 @@ describe("job diário", () => {
     const push = vi.fn<Push>(async () => 201);
     await runRecados(new Date(noon.getTime() - 5 * 3600_000), { llm: null, push, lifterIds: [gone.id] }); // 7h UTC
     expect(await notes(gone.id)).toHaveLength(0);
+  });
+
+  it("um fuso inválido no banco pula só aquele lifter (QA 35)", async () => {
+    const gone = await lifter({ daysAgo: [10, 12, 14, 16] });
+    // Mais recente: vem antes no loop. Só entra por fora da rota (ou se o ICU do servidor mudar).
+    const mars = await lifter({ daysAgo: [10, 12, 14, 16], timeZone: "Mars/Olympus" });
+    const push = vi.fn<Push>(async () => 201);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await runRecados(noon, { llm: null, push, lifterIds: [mars.id, gone.id] })).toEqual({ lifters: 2, sent: 1 });
+    expect(await notes(gone.id)).toHaveLength(1);
+    expect(await notes(mars.id)).toHaveLength(0);
+    vi.restoreAllMocks();
   });
 });
 

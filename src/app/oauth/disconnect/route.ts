@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   const lifterId = verifySession(request.cookies.get(SESSION_COOKIE)?.value);
   if (lifterId) {
     await deleteLifter(lifterId);
-    await trackServer("hevy_disconnect", request);
+    trackServer("hevy_disconnect", request);
   }
   const res = NextResponse.redirect(new URL("/", request.url), 303);
   res.cookies.delete(SESSION_COOKIE);

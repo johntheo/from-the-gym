@@ -46,7 +46,9 @@ export async function deliver(lifterId: string, workoutId: string): Promise<bool
     return true;
   } catch (err) {
     console.error("webhook: página falhou", err);
-    await db.update(webhookDeliveries).set({ failedAt: new Date() }).where(where);
+    const [row] = await db.update(webhookDeliveries).set({ failedAt: new Date() }).where(where).returning({ attempts: webhookDeliveries.attempts });
+    // The page is lost: say so where Vercel's runtime errors show it. The delivery id only, nothing about the lifter.
+    if (row && row.attempts >= MAX_ATTEMPTS) console.error(`webhook: entrega ${workoutId} esgotou as ${MAX_ATTEMPTS} tentativas; a página não sai`);
     return false;
   }
 }

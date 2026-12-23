@@ -12,6 +12,7 @@ import { TZ_COOKIE } from "@/lib/zone";
 import { diaryPages, ensureLogbook, exampleLogbook, recados } from "@/logbook/logbook";
 import { AppBar, MenuLink, OutMenu } from "./app-bar";
 import { ConnectHevy } from "./connect-hevy";
+import { ZoneCheck } from "./zone-check";
 import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
 import { ErrorNote, ExampleStack, HevyAlert, LoadingStack, Logbook, LooseNote } from "./logbook-view";
@@ -35,7 +36,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   const params = await searchParams;
   const error = ERRORS[params.error ?? ""];
 
-  const connect = <ConnectHevy />;
+  const connect = <ConnectHevy source="home" />;
   if (!lifter) {
     return (
       <>
@@ -137,6 +138,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
 
   return (
     <>
+      <ZoneCheck zone={timeZone} cookie={jar.get(TZ_COOKIE)?.value} />
       <AppBar menu={menu} newNotes={newNotes} />
       <Revalidate stamp={crypto.randomUUID()} />
       <main className="stack">

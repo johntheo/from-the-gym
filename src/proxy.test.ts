@@ -76,7 +76,7 @@ describe("CSRF: POST e DELETE só da própria origem", () => {
   it("a mesma origem passa (também atrás do proxy da Vercel, que manda x-forwarded-host)", async () => {
     expect(await send("/erase", { origin: "http://localhost:3000" })).toBeUndefined();
     expect(await send("/erase", { referer: "http://localhost:3000/" })).toBeUndefined();
-    expect(await send("/erase", { origin: "https://fromthegym.app", host: "internal:3000", "x-forwarded-host": "fromthegym.app" })).toBeUndefined();
+    expect(await send("/erase", { origin: "https://fromthegym.xyz", host: "internal:3000", "x-forwarded-host": "fromthegym.xyz" })).toBeUndefined();
     // GET da página da entrada continua no caminho do 404.
     expect(await visit(entryId, owner)).toBeUndefined();
   });

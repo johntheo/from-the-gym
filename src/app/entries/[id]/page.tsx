@@ -10,6 +10,7 @@ import { SESSION_COOKIE } from "@/lib/session";
 import { dayOf, TZ_COOKIE } from "@/lib/zone";
 import { exerciseName } from "@/facts/facts";
 import { AppBar } from "../../app-bar";
+import { ZoneCheck } from "../../zone-check";
 import { LockerNote, nameOf } from "../../logbook-view";
 
 type Params = Promise<{ id: string }>;
@@ -32,8 +33,10 @@ const cardBox = { width: "100%", height: "auto", aspectRatio: "1 / 1", display: 
 async function Entry({ params }: { params: Params }) {
   const entry = await findEntry((await params).id);
   if (!entry) notFound();
+  const cookieZone = (await cookies()).get(TZ_COOKIE)?.value;
   return (
     <>
+      <ZoneCheck zone={entry.timeZone} cookie={cookieZone} />
       <h1>Page from {dayOf(entry.createdAt, entry.timeZone)}</h1>
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-lifter PNG route; next/image would proxy and cache it */}
       <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${exerciseName(entry.text)}`} style={cardBox} />

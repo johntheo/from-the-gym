@@ -4,6 +4,7 @@ import { CAST, characterSvg, type CharacterId, type Role } from "@/cast/art";
 import { FEW_WORKOUTS } from "@/cast/casting";
 import type { ReactNode } from "react";
 import { dayLabel } from "@/lib/zone";
+import { ConnectHevy } from "./connect-hevy";
 import { LocalDay } from "./local-day";
 import { Sheet } from "./sheet";
 
@@ -94,7 +95,7 @@ export function HevyAlert({ daysLeft }: { daysLeft: number }) {
       text={`Hevy stopped letting us in. Reconnect, or everything here is deleted within ${daysLeft} ${daysLeft === 1 ? "day" : "days"}.`}
       danger
     >
-      <a className="tape" href="/oauth/connect">Reconnect Hevy</a>
+      <ConnectHevy source="reconnect">Reconnect Hevy</ConnectHevy>
     </TitledNote>
   );
 }

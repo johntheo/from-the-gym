@@ -105,7 +105,17 @@ a.tape:hover { transform: rotate(-1deg); }
 /* The lockup shrinks before the menu button leaves the screen (QA 42). */
 .appbar .brand { min-width: 0; flex: 0 1 auto; }
 .appbar .brand img { display: block; width: 158px; max-width: 100%; height: auto; }
-.appbar .bar-title { font: var(--text-md) var(--font-type); margin: 0; flex: 1; text-align: center; padding-right: var(--tap); }
+/* The right padding balances the back arrow so the title centers. Below ~260px it gives way and the type shrinks, so the
+   title stays inside the bar; a word breaks before it leaves the screen. */
+.appbar .bar-title {
+  font: clamp(var(--text-xs), 100vw / 13, var(--text-md))/1.1 var(--font-type);
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding-right: clamp(0px, 100vw - 220px, var(--tap));
+}
 .appbar .menu, .appbar .back {
   flex: none;
   position: relative;

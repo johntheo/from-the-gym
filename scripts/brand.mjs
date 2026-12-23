@@ -1,54 +1,177 @@
-// Regenerates the raster brand assets in public/ from public/icon.svg.
-// Run: node scripts/brand.mjs (needs network once, to fetch the Caveat font for the OG image).
-import { readFile, writeFile } from "node:fs/promises";
+// Builds the whole brand kit from three hand-written masters in brand/:
+//   logo-mark.svg (The Locker), logo-mark-small.svg (16-48 px), logo-wordmark.svg (outlined Reenie Beanie).
+// Writes the composed SVGs and PNGs to brand/ and the web set to public/. See docs/brand/README.md.
+// Run: pnpm brand (needs network once, to fetch Reenie Beanie and Special Elite for the Satori renders).
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import { ImageResponse } from "next/og.js";
 
+const C = { ink: "#1D2A4A", paper: "#F6F0E1", green: "#2E4A3B", red: "#C8321E" };
+const brand = new URL("../brand/", import.meta.url);
 const pub = new URL("../public/", import.meta.url);
-const svg = await readFile(new URL("icon.svg", pub));
-const png = (size) => sharp(svg, { density: (72 * size) / 512 }).resize(size, size).png().toBuffer();
+const pngDir = new URL("png/", brand);
+await mkdir(pngDir, { recursive: true });
 
-for (const size of [192, 512]) await writeFile(new URL(`icon-${size}.png`, pub), await png(size));
-await writeFile(new URL("apple-touch-icon.png", pub), await png(180));
+const read = async (f) => (await readFile(new URL(f, brand), "utf8")).trim();
+// The inside of a master: drop the outer <svg> tag and comments so it can be nested in a composition.
+const parts = (svg) => ({
+  viewBox: svg.match(/viewBox="([^"]+)"/)[1],
+  body: svg.replace(/^<svg[^>]*>|<\/svg>$/g, "").replace(/<!--[\s\S]*?-->/g, "").trim(),
+});
+const nest = (p, x, y, w, h) => `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${p.viewBox}">${p.body}</svg>`;
+const svgDoc = (w, h, inner, bg = "") =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${bg}${inner}</svg>\n`;
 
-// favicon.ico holding a single 32px PNG (PNG-in-ICO is valid since Windows Vista and in every browser).
-const ico32 = await png(32);
-const header = Buffer.alloc(22);
-header.writeUInt16LE(1, 2); // type: icon
-header.writeUInt16LE(1, 4); // one image
-header.writeUInt8(32, 6);
-header.writeUInt8(32, 7);
-header.writeUInt16LE(1, 10); // color planes
-header.writeUInt16LE(32, 12); // bits per pixel
-header.writeUInt32LE(ico32.length, 14);
-header.writeUInt32LE(22, 18); // image data offset
-await writeFile(new URL("favicon.ico", pub), Buffer.concat([header, ico32]));
+const markSvg = await read("logo-mark.svg");
+const smallSvg = await read("logo-mark-small.svg");
+const wordSvg = await read("logo-wordmark.svg");
+const mark = parts(markSvg);
+const word = parts(wordSvg);
+const [, , ww, wh] = word.viewBox.split(" ").map(Number);
 
-// Notification badge (Android): white silhouette on transparent, only the alpha counts. The note from the logo,
-// fold and dumbbell cut out.
-const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="126 106 260 300"><mask id="m"><g transform="rotate(-6 256 256)">
-  <path d="M146 126 H316 L366 176 V386 H146 Z" fill="#fff"/><path d="M316 126 V176 H366 Z" fill="#000"/>
-  <g stroke="#000" stroke-width="14" stroke-linecap="round"><line x1="226" y1="268" x2="318" y2="264"/></g>
-  <rect x="214" y="236" width="20" height="62" rx="6"/><rect x="310" y="232" width="20" height="62" rx="6"/></g></mask>
-  <rect x="0" y="0" width="512" height="512" fill="#fff" mask="url(#m)"/></svg>`;
-await writeFile(new URL("badge-72.png", pub), await sharp(Buffer.from(badge), { density: 72 * 2 }).resize(72, 72, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer());
+// Lockups. The mark's 100-unit box has ~28 units of air on the left, so the horizontal one starts at x=26.
+const H = { w: 104 + ww * 0.62, wordH: wh * 0.62 };
+const lockups = {
+  "logo-lockup-horizontal": (wd) => [26, 4, H.w - 22, 92, nest(mark, 0, 0, 100, 100) + nest(wd, 96, 50 - H.wordH / 2 + 4, ww * 0.62, H.wordH)],
+  "logo-lockup-stacked": (wd) => [0, 0, ww * 0.5, 160, nest(mark, (ww * 0.5) / 2 - 59, 0, 100, 100) + nest(wd, 0, 108, ww * 0.5, wh * 0.5)],
+};
+// On the locker green the wordmark turns paper; the mark keeps its own paper fill.
+const lockupSvg = (name, recolor = (s) => s, wd = word) => {
+  const [x, y, w, h, inner] = lockups[name](wd);
+  return recolor(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}">${inner}</svg>\n`);
+};
+const wordOnDark = { ...word, body: word.body.replaceAll(C.ink, C.paper) };
 
-// OG image, 1200x630: the note on the left, handwritten wordmark on the right.
-const css = await (await fetch("https://fonts.googleapis.com/css2?family=Caveat:wght@700")).text();
-const fontUrl = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
-if (!fontUrl) throw new Error("Caveat TTF not found in Google Fonts CSS");
-const font = await (await fetch(fontUrl)).arrayBuffer();
+// One-colour versions: every colour becomes the ink colour and the paper fill drops out.
+const mono = (color) => (s) =>
+  s.replaceAll(`fill="${C.paper}"`, 'fill="none"').replaceAll(C.ink, color).replaceAll(C.red, color);
 
+const files = {
+  "logo-mark-black.svg": mono("#000000")(markSvg) + "\n",
+  "logo-mark-white.svg": mono("#FFFFFF")(markSvg) + "\n",
+  "logo-wordmark-black.svg": mono("#000000")(wordSvg) + "\n",
+  "logo-wordmark-white.svg": mono("#FFFFFF")(wordSvg) + "\n",
+};
+for (const name of Object.keys(lockups)) {
+  files[`${name}.svg`] = lockupSvg(name);
+  files[`${name}-black.svg`] = lockupSvg(name, mono("#000000"));
+  files[`${name}-white.svg`] = lockupSvg(name, mono("#FFFFFF"));
+  files[`${name}-on-dark.svg`] = lockupSvg(name, undefined, wordOnDark);
+}
+// App icon: full-bleed green (maskable), mark at 74% so every corner sits inside the 80% safe circle
+// (farthest point, the note's tip, lands at 35% of the side from the centre; the limit is 40%).
+files["app-icon.svg"] = svgDoc(100, 100, `<g transform="translate(9.8 12.7) scale(0.74)">${mark.body}</g>`, `<rect width="100" height="100" fill="${C.green}"/>`);
+for (const [f, s] of Object.entries(files)) await writeFile(new URL(f, brand), s);
+
+const appIcon = Buffer.from(files["app-icon.svg"]);
+const render = (svg, w, h = w, vbW = 100) => sharp(svg, { density: (72 * w) / vbW }).resize(w, h).png().toBuffer();
+
+// Icons.
+const icon = (size) => render(appIcon, size);
+for (const size of [192, 512]) await writeFile(new URL(`icon-${size}.png`, pub), await icon(size));
+await writeFile(new URL("apple-touch-icon.png", pub), await icon(180));
+await writeFile(new URL("app-icon-1024.png", pngDir), await icon(1024));
+await writeFile(new URL("favicon.svg", pub), smallSvg + "\n");
+
+// favicon.ico with 16, 32 and 48 px PNGs inside (PNG-in-ICO: every browser and Windows Vista+).
+const small = Buffer.from(smallSvg);
+const icoImgs = await Promise.all([16, 32, 48].map((s) => render(small, s, s, 32)));
+const head = Buffer.alloc(6 + 16 * icoImgs.length);
+head.writeUInt16LE(1, 2);
+head.writeUInt16LE(icoImgs.length, 4);
+let offset = head.length;
+icoImgs.forEach((img, i) => {
+  const e = 6 + 16 * i;
+  const s = [16, 32, 48][i];
+  head.writeUInt8(s, e);
+  head.writeUInt8(s, e + 1);
+  head.writeUInt16LE(1, e + 4);
+  head.writeUInt16LE(32, e + 6);
+  head.writeUInt32LE(img.length, e + 8);
+  head.writeUInt32LE(offset, e + 12);
+  offset += img.length;
+});
+await writeFile(new URL("favicon.ico", pub), Buffer.concat([head, ...icoImgs]));
+
+// Notification badge (Android, used by public/sw.js): only the alpha counts, so it is the small locker in white
+// with the vent and eyes cut out, on transparent.
+const badge = smallSvg
+  .replace(/<!--[\s\S]*?-->/, "")
+  .replace(/viewBox="[^"]*"/, 'viewBox="6 0 20 32"')
+  .replace(/<rect width="32"[^>]*\/>/, "")
+  .replace(/<rect x="8"([^>]*)fill="#F6F0E1"\/>/, '<mask id="m"><rect x="8"$1fill="#fff"/>')
+  .replaceAll("#1D2A4A", "#000")
+  .replace("</svg>", '</mask><rect width="32" height="32" fill="#fff" mask="url(#m)"/></svg>');
+await writeFile(new URL("badge-72.png", pub), await sharp(Buffer.from(badge), { density: (72 * 72) / 20 }).resize(72, 72, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer());
+
+// Instagram profile: same composition as the app icon; the circle crop keeps everything (35% < 50%).
+await writeFile(new URL("instagram-profile-1080.png", pngDir), await icon(1080));
+// Lockup PNGs for docs, decks and the Hevy portal description.
+for (const name of Object.keys(lockups))
+  for (const v of ["", "-on-dark"]) {
+    const [, , w] = lockups[name](word);
+    const px = 1200;
+    await writeFile(new URL(`${name}${v}.png`, pngDir), await sharp(Buffer.from(files[`${name}${v}.svg`]), { density: (72 * px) / w }).png().toBuffer());
+  }
+
+// Satori renders: OG and the Instagram post/story templates, in the brand fonts.
+const gfont = async (family) => {
+  const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${family}`)).text();
+  const url = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
+  if (!url) throw new Error(`${family} TTF not found in Google Fonts CSS`);
+  return (await fetch(url)).arrayBuffer();
+};
+const fonts = [
+  { name: "Reenie Beanie", data: await gfont("Reenie+Beanie"), weight: 400 },
+  { name: "Special Elite", data: await gfont("Special+Elite"), weight: 400 },
+];
 const el = (type, style, children) => ({ type, props: { style, children } });
-const og = new ImageResponse(
-  el("div", { width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 56, padding: "0 80px", background: "#F6F0E1", fontFamily: "Caveat", color: "#23201C" }, [
-    { type: "img", props: { src: `data:image/svg+xml;base64,${svg.toString("base64")}`, width: 340, height: 340, style: { borderRadius: 48 } } },
+const img = (svg, width, height, style = {}) => ({
+  type: "img",
+  props: { src: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`, width, height, style },
+});
+const satori = async (file, node, width, height) =>
+  writeFile(file, Buffer.from(await new ImageResponse(node, { width, height, fonts }).arrayBuffer()));
+
+// The diary page: ruled paper, red margin, the number circled in red. Copy from the README, not placeholder.
+// Each text line is exactly one ruled line (P px), so the handwriting sits on the rules.
+const page = (w, P) => {
+  const words = (t) => t.split(" ").map((x) => el("span", { height: P, marginRight: P * 0.18 }, x));
+  return el("div", { display: "flex", flexDirection: "column", width: w, padding: `${P * 0.4}px 48px ${P * 0.6}px 116px`, background: C.paper, backgroundImage: `repeating-linear-gradient(180deg, transparent 0px, transparent ${P - 3}px, #D8CDB4 ${P - 3}px, #D8CDB4 ${P}px)`, backgroundPosition: `0 ${P * 0.4}px`, transform: "rotate(-2deg)", position: "relative", color: C.ink }, [
+    el("div", { position: "absolute", left: 88, top: 0, bottom: 0, width: 4, background: C.red }, ""),
+    el("div", { height: P, display: "flex", alignItems: "flex-end", paddingBottom: 12, fontFamily: "Special Elite", fontSize: 34, letterSpacing: 2 }, "THE LOCKER"),
+    el("div", { display: "flex", flexWrap: "wrap", alignItems: "center", fontFamily: "Reenie Beanie", fontSize: P * 0.95, lineHeight: `${P}px` }, [
+      ...words("You vanished for"),
+      el("span", { height: P * 0.82, lineHeight: `${P * 0.82 - 10}px`, border: `5px solid ${C.red}`, borderRadius: "50%", padding: "0 20px", marginRight: P * 0.18, transform: "rotate(-4deg)" }, "6 weeks."),
+      ...words("I kept your padlock warm."),
+    ]),
+  ]);
+};
+const footer = el("div", { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }, [
+  img(files["logo-lockup-horizontal-on-dark.svg"], 480, (480 * 92) / (H.w - 22)),
+  el("div", { fontFamily: "Special Elite", fontSize: 32, color: C.paper }, "What does your gym think?"),
+]);
+const igFrame = (h, pad) =>
+  el("div", { width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "center", padding: pad, background: C.green }, [
+    el("div", { display: "flex" }, ""),
+    page(920, h > 1500 ? 124 : 108),
+    footer,
+  ]);
+await satori(new URL("instagram-post-1080x1350.png", pngDir), igFrame(1350, "90px 70px 70px"), 1080, 1350);
+// Story: the top 250 px and bottom 250 px stay free for Instagram's own UI.
+await satori(new URL("instagram-story-1080x1920.png", pngDir), igFrame(1920, "250px 70px 250px"), 1080, 1920);
+
+await satori(
+  new URL("og.png", pub),
+  el("div", { width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 64, padding: "0 90px", background: C.paper, color: C.ink }, [
+    img(files["app-icon.svg"], 360, 360, { borderRadius: 56 }),
     el("div", { display: "flex", flexDirection: "column" }, [
-      el("div", { fontSize: 124, lineHeight: 1 }, "From the Gym"),
-      el("div", { fontSize: 56, marginTop: 24, color: "#C8553D" }, "Your gym keeps a diary about you."),
+      img(wordSvg, 600, (600 * wh) / ww),
+      el("div", { fontFamily: "Special Elite", fontSize: 38, marginTop: 28 }, "Your gym keeps a diary about you."),
     ]),
   ]),
-  { width: 1200, height: 630, fonts: [{ name: "Caveat", data: font, weight: 700 }] },
+  1200,
+  630,
 );
-await writeFile(new URL("og.png", pub), Buffer.from(await og.arrayBuffer()));
-console.log("brand assets written to public/");
+await writeFile(new URL("og-1200x630.png", pngDir), await readFile(new URL("og.png", pub)));
+console.log("brand kit written to brand/ and public/");

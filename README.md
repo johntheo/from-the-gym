@@ -37,6 +37,7 @@ Next.js on Vercel · Neon Postgres + Drizzle · LLM via OpenRouter (Claude Sonne
 | [Mapa de decisões (#4)](https://github.com/johntheo/from-the-gym/issues/4) | Índice de todas as decisões e pesquisas |
 | [docs/HACKATHON.md](docs/HACKATHON.md) | Regras, prêmios, formulário, API, o que é proibido |
 | [docs/RESEARCH-USER-PAIN.md](docs/RESEARCH-USER-PAIN.md) | Dores reais dos usuários Hevy (pesquisa do Mozart) |
+| [docs/brand/](docs/brand/README.md) | Marca: logo, cores, fontes, arquivos, e o guia de UI (`ui-identity.md`) |
 | [docs/IDEAS.md](docs/IDEAS.md) | Histórico: as ideias avaliadas antes da escolha |
 
 ### Rodar localmente
@@ -59,6 +60,7 @@ pnpm dev                              # http://localhost:3000/health → {"ok":t
 | `pnpm lint` / `pnpm typecheck` | ESLint e TypeScript |
 | `pnpm db:generate` | Gera migration a partir de `src/db/schema.ts` (commite a pasta `drizzle/`) |
 | `pnpm db:migrate` | Aplica as migrations no `DATABASE_URL` |
+| `pnpm brand` | Regera o kit de marca (`brand/`, ícones e OG em `public/`) a partir dos SVGs em `brand/` |
 
 O mesmo código roda na Neon: basta trocar o `DATABASE_URL` pela URL "pooled" dela.
 

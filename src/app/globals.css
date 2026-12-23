@@ -1,5 +1,6 @@
 /* Caderno do armário. Tokens copied from docs/brand/ui-identity.md (#58); use only these. */
 :root {
+  color-scheme: light;   /* sempre papel claro; sem modo escuro (ui-identity.md) */
   /* cor */
   --ink: #1D2A4A;        /* texto, traço do elenco */
   --paper: #F6F0E1;      /* bilhete, fundo de página */

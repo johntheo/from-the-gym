@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { getLifter, markSeen } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { ensureLogbook, recados } from "@/logbook/logbook";
+import { LockerNote, Logbook, nameOf } from "./logbook-view";
 
 const ERRORS: Record<string, string> = {
   denied: "You didn't connect Hevy. Nothing was saved.",
@@ -13,6 +15,20 @@ const ERRORS: Record<string, string> = {
 };
 
 type Params = Promise<{ error?: string; erased?: string }>;
+
+const RECADOS_SHOWN = 5;
+
+type Recado = { id: string; character: string; text: string };
+const recadoList = (rs: Recado[]) => (
+  <ul className="recados">
+    {rs.map((r) => (
+      <li key={r.id}>
+        <span className="text">{r.text}</span>
+        <span className="who">{nameOf(r.character)}</span>
+      </li>
+    ))}
+  </ul>
+);
 
 async function Connection({ searchParams }: { searchParams: Params }) {
   const lifterId = verifySession((await cookies()).get(SESSION_COOKIE)?.value);
@@ -23,25 +39,66 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   if (!lifter) {
     return (
       <>
-        {error && <p role="alert">{error}</p>}
-        <a href="/oauth/connect">Connect Hevy</a>
+        {error && <LockerNote alert role="ex" text={error} />}
+        <p>
+          <a className="tape" href="/oauth/connect">Connect Hevy</a>
+        </p>
+        <p>
+          Not ready? <Link href="/example">Read an example diary</Link>.
+        </p>
       </>
     );
   }
-  // Sincroniza depois de responder: logo após conectar baixa o histórico; nas visitas seguintes, só os eventos.
+  const sync = () => syncLifter(lifter.id).catch((err) => console.error("sync falhou", err));
+  // Right after connecting the Logbook needs the history, so the first sync blocks (under Suspense);
+  // after that only events are fetched, after responding.
   // shortcut: duas abas abertas ao mesmo tempo fazem o trabalho em dobro (idempotente); trocar por fila se pesar no rate limit.
-  after(() => syncLifter(lifter.id).catch((err) => console.error("sync falhou", err)));
+  if (lifter.syncedAt) after(sync);
+  else await sync();
   after(() => markSeen(lifter.id).catch((err) => console.error("markSeen falhou", err)));
+  const [logbook, inbox] = await Promise.all([ensureLogbook(lifter.id), recados(lifter.id)]);
+
   return (
     <>
-      <p>Connected as {lifter.username}.</p>
       {params.erased && <p role="status">Your data was erased. Hevy is still connected.</p>}
-      <form action="/erase" method="post">
-        <button type="submit">Erase my data</button>
-      </form>
-      <form action="/oauth/disconnect" method="post">
-        <button type="submit">Disconnect &amp; delete everything</button>
-      </form>
+      <Logbook {...logbook} />
+      {!logbook.workoutCount && (
+        <p>
+          Meanwhile, <Link href="/example">read an example diary</Link>.
+        </p>
+      )}
+
+      <h2>Notes left for you</h2>
+      {inbox.length ? (
+        <>
+          {recadoList(inbox.slice(0, RECADOS_SHOWN))}
+          {inbox.length > RECADOS_SHOWN && (
+            <details>
+              <summary>Older notes ({inbox.length - RECADOS_SHOWN})</summary>
+              {recadoList(inbox.slice(RECADOS_SHOWN))}
+            </details>
+          )}
+        </>
+      ) : (
+        <p className="muted">No notes yet. When your gym misses you, it&rsquo;ll leave one here.</p>
+      )}
+
+      <h2>Your data</h2>
+      <p className="account">Connected to Hevy as {lifter.username}.</p>
+      <ul className="data">
+        <li>
+          <form action="/erase" method="post">
+            <button type="submit">Erase my data</button>
+          </form>
+          <p className="muted">Deletes your workouts and diary here. Hevy stays connected; only new workouts come back.</p>
+        </li>
+        <li>
+          <form action="/oauth/disconnect" method="post">
+            <button type="submit">Disconnect &amp; delete everything</button>
+          </form>
+          <p className="muted">Deletes everything we keep and disconnects Hevy.</p>
+        </li>
+      </ul>
     </>
   );
 }
@@ -50,11 +107,13 @@ export default function Home({ searchParams }: { searchParams: Params }) {
   return (
     <main>
       <h1>From the Gym</h1>
-      <p>Your gym keeps a diary about you.</p>
-      <Suspense>
+      <p className="subtitle">Your gym keeps a diary about you.</p>
+      <Suspense fallback={<LockerNote role="noir" text="Your gym is reading your logbook. Every set. Every skipped Monday." />}>
         <Connection searchParams={searchParams} />
       </Suspense>
       <footer>
+        {/* Text only, no Hevy logo (Developer Terms). Shown in the app, never on the cards. */}
+        <span>Works with Hevy</span>
         <Link href="/privacy">Privacy</Link>
       </footer>
     </main>

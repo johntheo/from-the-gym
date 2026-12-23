@@ -10,9 +10,9 @@ import { syncLifter } from "./hevy-sync";
 /**
  * Página do diário depois de um treino: sincroniza o cache, recalcula os fatos e grava uma entrada.
  * Escolhe a escalação cujo tipo de fato está há mais tempo sem aparecer, para cada treino trazer outra voz.
- * Null quando o histórico ainda não rende nenhum fato.
+ * Null quando o histórico ainda não rende nenhum fato. `workoutId` fica na entrada: é nele que a página pode ser anexada.
  */
-export async function writeDiaryPage(lifterId: string): Promise<Written | null> {
+export async function writeDiaryPage(lifterId: string, workoutId: string): Promise<Written | null> {
   await syncLifter(lifterId);
   const [ws, ts, past] = await Promise.all([
     db.select({ data: workouts.data }).from(workouts).where(eq(workouts.lifterId, lifterId)),
@@ -33,6 +33,6 @@ export async function writeDiaryPage(lifterId: string): Promise<Written | null> 
   const casting = castings.reduce((a, b) => (age(b.type) > age(a.type) ? b : a));
 
   const page = await write(casting, facts, "entry");
-  await saveWritings(lifterId, [page]);
+  await saveWritings(lifterId, [page], workoutId);
   return page;
 }

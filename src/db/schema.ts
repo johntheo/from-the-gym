@@ -65,6 +65,10 @@ export const entries = pgTable(
     role: text("role").notNull(),
     text: text("text").notNull(),
     source: text("source", { enum: ["llm", "fallback"] }).notNull(),
+    // Treino Hevy de onde a página saiu (webhook). Null no Logbook e em entradas antigas: não dá para anexar.
+    workoutId: text("workout_id"),
+    // "Add to my Hevy workout": marcado antes do POST e mantido depois do 201, para nunca anexar duas vezes.
+    attachedAt: timestamp("attached_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("entries_lifter_created_idx").on(t.lifterId, t.createdAt)],

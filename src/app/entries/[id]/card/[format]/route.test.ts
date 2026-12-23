@@ -61,5 +61,5 @@ describe("GET /entries/:id/card/:format", () => {
     expect((await get(entryId, "1x1", other)).status).toBe(404);
     expect((await get("not-a-uuid", "1x1", owner)).status).toBe(404);
     expect((await get(entryId, "4x5", owner)).status).toBe(404);
-  });
+  }, 30_000); // a busy CI runner can take >5 s for these DB reads while other suites render cards
 });

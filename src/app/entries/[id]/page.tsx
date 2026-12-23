@@ -7,6 +7,7 @@ import { cache, Suspense } from "react";
 import { CardActions } from "@/cards/card-actions";
 import { db } from "@/db";
 import { entries } from "@/db/schema";
+import { attachOff } from "@/lib/attach";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { LockerNote, nameOf } from "../../logbook-view";
 
@@ -18,7 +19,7 @@ const findEntry = cache(async (id: string) => {
   const lifterId = verifySession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!lifterId || !UUID.test(id)) return null;
   const [entry] = await db
-    .select({ id: entries.id, text: entries.text, character: entries.character, createdAt: entries.createdAt })
+    .select({ id: entries.id, text: entries.text, character: entries.character, createdAt: entries.createdAt, workoutId: entries.workoutId, attachedAt: entries.attachedAt })
     .from(entries)
     .where(and(eq(entries.id, id), eq(entries.lifterId, lifterId)))
     .limit(1);
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 // The card is a 1:1 PNG: paper-and-locker placeholder of the same shape while it renders.
 const cardBox = { width: "100%", height: "auto", aspectRatio: "1 / 1", display: "block", background: "var(--locker)", borderRadius: "var(--radius)" };
 
-// Página do diário: one saved entry as its 1:1 card, with share and downloads.
+// Página do diário: one saved entry as its 1:1 card, with share, downloads and "Add to my Hevy workout".
 async function Entry({ params }: { params: Params }) {
   const entry = await findEntry((await params).id);
   if (!entry) notFound();
@@ -45,7 +46,7 @@ async function Entry({ params }: { params: Params }) {
       <h1>Page from {dayOf(entry.createdAt)}</h1>
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-lifter PNG route; next/image would proxy and cache it */}
       <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${entry.text}`} style={cardBox} />
-      <CardActions entryId={entry.id} />
+      <CardActions entryId={entry.id} attachToHevy={{ off: attachOff(entry), added: !!entry.attachedAt }} />
     </>
   );
 }

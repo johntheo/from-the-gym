@@ -3,7 +3,8 @@ import { db } from "@/db";
 import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
 import { getAccessToken, markTokenFailed, TokenRejected } from "./hevy-oauth";
 
-export const HEVY_API_URL = "https://api.hevyapp.com";
+// The env override points local manual tests at a fake Hevy (never set it in production).
+export const HEVY_API_URL = process.env.HEVY_API_URL || "https://api.hevyapp.com";
 // O cursor volta um pouco para não perder eventos por diferença de relógio; reaplicar é idempotente.
 const SINCE_OVERLAP_MS = 5 * 60_000;
 

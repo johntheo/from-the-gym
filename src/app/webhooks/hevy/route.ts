@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   if (!fresh) return new NextResponse(null, { status: 200 });
 
   // Na falha, solta o workoutId para o reenvio da Hevy não ser descartado como repetido.
-  const page = writeDiaryPage(lifter.id).then(
+  const page = writeDiaryPage(lifter.id, workoutId).then(
     () => true,
     async (err) => {
       console.error("webhook: página falhou", err);

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question: does the "equipment diary" theme + share card land?
+     3 structurally different card variants (?variant=A|B|C) x 3 fixture personas (?persona=bench|ghost|new).
+     Jokes are hand-written templates standing in for the LLM; every number comes from the fixture data. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Equipment Diary</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Reenie+Beanie&family=Special+Elite&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1d2a4a; --red:#c8321e; --paper:#f4efe3; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:#2b2b2b; font-family: Inter, system-ui, sans-serif; color:#eee;
+         display:flex; gap:32px; justify-content:center; align-items:flex-start; padding:32px 16px 96px; flex-wrap:wrap; }
+  .stage { width:405px; height:720px; position:relative; flex:none; box-shadow:0 20px 60px #0008; overflow:hidden; }
+  .state { width:380px; font:12px/1.45 "IBM Plex Mono", monospace; background:#1b1b1b; border:1px solid #444; padding:14px; border-radius:6px; }
+  .state h3 { margin:0 0 6px; font-size:12px; color:#f3b24a; text-transform:uppercase; letter-spacing:.08em; }
+  .state table { width:100%; border-collapse:collapse; margin-bottom:12px; }
+  .state td { padding:2px 4px; border-bottom:1px solid #333; vertical-align:top; }
+  .state .win td { color:#9fe08f; }
+
+  /* ---------- A: single diary page ---------- */
+  .A { background: var(--paper); color: var(--ink); padding: 54px 34px 0 62px;
+       background-image: repeating-linear-gradient(transparent 0 33px, #9fb6d6 33px 34px);
+       background-position: 0 118px; transform: rotate(-1.2deg) scale(1.03); }
+  .A::before { content:""; position:absolute; left:46px; top:0; bottom:0; width:2px; background:#e39a9a; }
+  .A .coffee { position:absolute; right:-40px; top:390px; width:180px; height:180px; border-radius:50%;
+               border:10px solid #b0835233; filter: blur(1px); }
+  .A .tear { position:absolute; left:0; right:0; top:0; height:16px;
+             background: radial-gradient(circle at 8px -2px, #2b2b2b 7px, transparent 8px) 0 0/16px 16px repeat-x; }
+  .A .doodle { width:150px; height:140px; margin:0 0 4px -8px; }
+  .A .day { font:30px/1 "Reenie Beanie", cursive; color:var(--ink); }
+  .A .who { font:15px "Special Elite", monospace; margin:2px 0 10px; opacity:.8; }
+  .A .entry { font: 38px/34px "Reenie Beanie", cursive; margin-top:6px; }
+  .circ { position:relative; white-space:nowrap; }
+  .circ::after { content:""; position:absolute; inset:-3px -9px -1px -9px; border:2.5px solid var(--red);
+                 border-radius:50% 45% 55% 48%; transform:rotate(-3deg); }
+  .A .src { font: 11px "Special Elite", monospace; color:#555; margin-top:14px; }
+  .tape { position:absolute; bottom:26px; left:50%; transform:translateX(-50%) rotate(2deg); background:#e9dcae;
+          opacity:.95; padding:10px 22px; font:13px "Special Elite", monospace; color:#3a3424; white-space:nowrap;
+          box-shadow: 0 1px 2px #0003; }
+
+  /* ---------- B: logbook (on-connect: 3 voices) ---------- */
+  .B { background:#2f3b2a; padding:26px 18px; }
+  .B .title { font:600 13px "IBM Plex Mono", monospace; color:#d9cfa8; letter-spacing:.2em; text-transform:uppercase; margin:4px 6px 14px; }
+  .B .title b { color:#f0e6c0; display:block; font:38px/1 "Reenie Beanie", cursive; letter-spacing:0; text-transform:none; margin-top:6px; }
+  .slip { background:var(--paper); color:var(--ink); margin:0 0 14px; padding:12px 14px 12px 74px; position:relative;
+          box-shadow: 0 3px 6px #0005; min-height:96px; }
+  .slip:nth-child(odd) { transform:rotate(-1.4deg); } .slip:nth-child(even) { transform:rotate(1.1deg); margin-left:10px; }
+  .slip svg { position:absolute; left:8px; top:12px; width:58px; height:58px; }
+  .slip .h { font:12px "Special Elite", monospace; opacity:.75; }
+  .slip .t { font:24px/25px "Reenie Beanie", cursive; }
+  .B .foot { position:absolute; bottom:16px; left:0; right:0; text-align:center; font:12px "IBM Plex Mono", monospace; color:#d9cfa8; }
+
+  /* ---------- C: equipment group chat ---------- */
+  .C { background:#ece5dd; font: 14px/1.35 Inter, sans-serif; color:#111; }
+  .C .bar { background:#1f2c34; color:#fff; padding:16px 14px 12px; display:flex; gap:10px; align-items:center; }
+  .C .bar .av { width:38px; height:38px; border-radius:50%; background:#cfd8c4; display:grid; place-items:center; }
+  .C .bar small { display:block; color:#9fb0b8; font-size:12px; }
+  .C .msgs { padding:12px 12px 0; display:flex; flex-direction:column; gap:7px; }
+  .C .m { max-width:82%; background:#fff; padding:6px 9px 6px; border-radius:8px; box-shadow:0 1px 0 #0002; }
+  .C .m .n { font-weight:600; font-size:12px; margin-bottom:1px; }
+  .C .m time { float:right; font-size:10px; color:#888; margin:6px 0 0 8px; }
+  .C .sys { align-self:center; background:#fdf3c4; color:#555; font-size:11px; padding:4px 10px; border-radius:6px; }
+  .C .num { background:#ffe2dc; color:var(--red); font-weight:600; padding:0 3px; border-radius:3px; }
+  .C .foot { position:absolute; bottom:0; left:0; right:0; background:#f0f0f0; padding:12px; font-size:12px; color:#555; text-align:center; border-top:1px solid #ddd; }
+
+  .rough { filter:url(#rough); }
+  /* floating prototype switcher (not part of the design) */
+  .sw { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#ffde59; color:#111; border-radius:999px;
+        padding:6px 10px; display:flex; gap:8px; align-items:center; font:600 13px Inter, sans-serif; box-shadow:0 6px 24px #000a; z-index:9; }
+  .sw button { border:0; background:#111; color:#ffde59; border-radius:999px; width:30px; height:30px; cursor:pointer; font-size:15px; }
+  .sw select { font:inherit; border:1px solid #111; background:#fff8d6; border-radius:999px; padding:4px 8px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter></svg>
+<div class="stage" id="stage"></div>
+<div class="state" id="state"></div>
+<div class="sw">
+  <button id="prev" title="←">‹</button><span id="label"></span><button id="next" title="→">›</button>
+  <select id="persona"><option value="bench">persona: Bench Bro</option><option value="ghost">persona: January Ghost</option><option value="new">persona: New account</option></select>
+</div>
+<script>
+// ---------------- fixtures in Hevy API shape ----------------
+const T = { // ExerciseTemplate subset: id -> {title, primary_muscle_group, equipment}
+  bench:{title:"Bench Press (Barbell)",primary_muscle_group:"chest",equipment:"barbell"},
+  incline:{title:"Incline Bench Press (Dumbbell)",primary_muscle_group:"chest",equipment:"dumbbell"},
+  curl:{title:"Bicep Curl (Dumbbell)",primary_muscle_group:"biceps",equipment:"dumbbell"},
+  lateral:{title:"Lateral Raise (Dumbbell)",primary_muscle_group:"shoulders",equipment:"dumbbell"},
+  pulldown:{title:"Lat Pulldown (Cable)",primary_muscle_group:"lats",equipment:"machine"},
+  pushdown:{title:"Triceps Pushdown (Cable)",primary_muscle_group:"triceps",equipment:"machine"},
+  facepull:{title:"Face Pull (Cable)",primary_muscle_group:"shoulders",equipment:"machine"},
+  squat:{title:"Squat (Barbell)",primary_muscle_group:"quadriceps",equipment:"barbell"},
+  rdl:{title:"Romanian Deadlift (Barbell)",primary_muscle_group:"hamstrings",equipment:"barbell"},
+  legpress:{title:"Leg Press (Machine)",primary_muscle_group:"quadriceps",equipment:"machine"},
+  pullup:{title:"Pull Up",primary_muscle_group:"lats",equipment:"none"},
+  treadmill:{title:"Treadmill",primary_muscle_group:"cardio",equipment:"machine"},
+};
+const DAY = 864e5, NOW = Date.now();
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const sets = (n, kg, reps, warm=0) => [...Array(warm).fill(0).map(()=>({type:"warmup",weight_kg:20,reps:10,rpe:null})),
+                                       ...Array(n).fill(0).map(()=>({type:"normal",weight_kg:kg,reps,rpe:null}))];
+function wk(daysAgo, hour, mins, title, exercises, loggedLateDays=0) {
+  const start = new Date(NOW - daysAgo*DAY); start.setHours(hour, 10, 0, 0);
+  const end = new Date(+start + mins*6e4);
+  return { id:"w"+daysAgo, title, description:"", start_time:start.toISOString(), end_time:end.toISOString(),
+    created_at:new Date(+end + loggedLateDays*DAY).toISOString(),
+    exercises: exercises.map(([tid, s, notes]) => ({ title:T[tid].title, exercise_template_id:tid, notes:notes||"", sets:s })) };
+}
+function persona(p) {
+  seed = 7; const W = [];
+  if (p === "bench") { // 10 weeks, 3x/week, bench every time, frozen 80x8 for the last 6 weeks, squat abandoned
+    for (let d = 70; d >= 1; d -= [2,2,3][W.length % 3]) {
+      const i = W.length, frozen = d <= 42, kg = frozen ? 80 : 70 + Math.floor((70-d)/7)*2.5;
+      const ex = [["bench", sets(4, kg, 8, i===3?1:0), d<20 ? "knee hurts" : ""], ["curl", sets(4, 14, 10)], ["lateral", sets(3, 8, 12)]];
+      if (d > 55) ex.splice(1, 0, ["squat", sets(3, 60, 8)]);
+      if (i % 2) ex.push(["pushdown", sets(3, 25, 12)]);
+      const late = d === 9 ? 3 : 0;
+      W.push(wk(d, d % 4 === 0 ? 21 : 18, 70 + Math.floor(rnd()*20), d % 4 === 0 ? "Morning Workout 💪" : "Push Day", ex, late));
+    }
+  } else if (p === "ghost") { // intense January-style start, then a 47-day disappearance
+    for (let d = 95; d >= 75; d -= 2)
+      W.push(wk(d, 7, 60, "NEW ME", [["squat", sets(4,70,6,2)], ["rdl", sets(3,60,8)], ["legpress", sets(3,140,10)], ["pullup", sets(3,0,6)], ["facepull", sets(3,20,15)]]));
+    W.push(wk(28, 19, 35, "Back???", [["treadmill", [{type:"normal",weight_kg:null,reps:null,duration_seconds:600,distance_meters:1200}]], ["curl", sets(3,10,10)]]));
+  } else { // new account: 2 workouts
+    W.push(wk(3, 20, 95, "Morning Workout", [["bench", sets(3,50,10)], ["curl", sets(3,10,12)], ["treadmill", [{type:"normal",duration_seconds:300}]]]));
+    W.push(wk(1, 12, 48, "Workout", [["pulldown", sets(3,45,10)], ["curl", sets(3,10,12)]]));
+  }
+  return W.sort((a,b) => b.start_time.localeCompare(a.start_time)); // API returns newest first
+}
+
+// ---------------- castEquipment: exercise -> character ----------------
+// title keyword first, equipment second (EquipmentCategory enum is coarse: barbell|dumbbell|machine|...)
+const CAST = [
+  ["The Squat Rack", /squat/i, "rack"], ["The Flat Bench", /bench press/i, "bench"], ["The Leg Press", /leg press/i, "legpress"],
+  ["The Pull-up Bar", /pull ?up|chin ?up/i, "pullup"], ["The Cable Machine", /\(cable\)/i, "cable"], ["The Treadmill", /treadmill/i, "treadmill"],
+];
+function characterOf(tpl) {
+  for (const [name, re, icon] of CAST) if (re.test(tpl.title)) return {name, icon};
+  if (tpl.equipment === "dumbbell") return {name:"The Dumbbell Rack", icon:"dumbbell"};
+  if (tpl.equipment === "barbell") return {name:"The Barbell", icon:"barbell"};
+  return {name:"The Machine In The Corner", icon:"cable"};
+}
+const LEG = new Set(["quadriceps","hamstrings","glutes","calves","abductors","adductors"]);
+const daysAgo = iso => Math.round((NOW - Date.parse(iso)) / DAY);
+const fmtMin = m => m >= 60 ? `${Math.floor(m/60)}h${String(m%60).padStart(2,"0")}` : `${m} min`;
+
+function castEquipment(W) {
+  const chars = {}, allSets = W.flatMap(w => w.exercises.flatMap(e => e.sets.filter(s => s.type !== "warmup").map(() => T[e.exercise_template_id])));
+  const total = allSets.length, legSets = allSets.filter(t => LEG.has(t.primary_muscle_group)).length;
+  const chron = [...W].reverse();
+  for (const w of chron) for (const e of w.exercises) {
+    const c = characterOf(T[e.exercise_template_id]);
+    const ch = chars[c.name] ??= { ...c, sessions:0, sets:0, first:w.start_time, last:w.start_time, tops:[], notes:[] };
+    ch.sessions++; ch.sets += e.sets.filter(s => s.type !== "warmup").length; ch.last = w.start_time;
+    const top = e.sets.filter(s => s.type === "normal" && s.weight_kg)[0]; if (top) ch.tops.push(`${top.weight_kg}kg x ${top.reps}`);
+    if (e.notes) ch.notes.push({note:e.notes, kg:top?.weight_kg});
+  }
+  const facts = [];
+  for (const ch of Object.values(chars)) {
+    const day = daysAgo(ch.first) - daysAgo(ch.last), since = daysAgo(ch.last);
+    let streak = 0; for (let i = ch.tops.length - 1; i >= 0 && ch.tops[i] === ch.tops.at(-1); i--) streak++;
+    const share = Math.round(100 * ch.sets / total);
+    if (ch.sessions >= 3 && since >= 21) facts.push({who:ch, kind:"abandoned", score:9 + since/30, n:since, sessions:ch.sessions, day:daysAgo(ch.first)});
+    if (streak >= 4) facts.push({who:ch, kind:"frozen", score:6 + streak/3, n:ch.tops.at(-1), streak, day});
+    if (share >= 25) facts.push({who:ch, kind:"crutch", score:5 + share/15, n:share, day});
+    if (ch.notes.length >= 3) facts.push({who:ch, kind:"note", score:7, n:ch.notes.length, note:ch.notes.at(-1).note, kg:ch.notes.at(-1).kg, day});
+  }
+  // user-level facts, voiced by the equipment the user spent the most time with
+  const most = Object.values(chars).sort((a,b) => b.sets - a.sets)[0];
+  if (!chars["The Squat Rack"] && !chars["The Leg Press"] && total >= 20)
+    facts.push({who:{name:"The Squat Rack", icon:"rack"}, kind:"never", score:8.5, n:`0 of ${total}`, day:null});
+  else if (total >= 20 && legSets / total < 0.1)
+    facts.push({who:chars["The Squat Rack"] || {name:"The Squat Rack", icon:"rack"}, kind:"legs", score:8, n:`${legSets} of ${total}`, day:null});
+  const slow = W.map(w => ({w, mins: Math.round((Date.parse(w.end_time) - Date.parse(w.start_time))/6e4), n: w.exercises.reduce((a,e)=>a+e.sets.length,0)}))
+                .sort((a,b) => b.mins/b.n - a.mins/a.n)[0];
+  if (slow && slow.mins / slow.n >= 7) facts.push({who:most, kind:"slow", score:6.5, n:`${fmtMin(slow.mins)} for ${slow.n} sets`, mins:slow.mins});
+  const liar = W.find(w => /morning/i.test(w.title) && new Date(w.start_time).getHours() >= 17);
+  if (liar) facts.push({who:chars["The Dumbbell Rack"] || most, kind:"title", score:7.5, n:new Date(liar.start_time).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}), title:liar.title});
+  const warm = W.flatMap(w => w.exercises.flatMap(e => e.sets)).filter(s => s.type === "warmup").length;
+  if (W.length >= 6 && warm / W.length < 0.5) facts.push({who:{name:"The Foam Roller", icon:"roller"}, kind:"warmup", score:6, n:`${warm} warm-up sets in ${W.length} workouts`});
+  const late = W.find(w => daysAgo(w.end_time) - daysAgo(w.created_at) >= 2);
+  if (late) facts.push({who:most, kind:"late", score:6.8, n:`${daysAgo(late.end_time) - daysAgo(late.created_at)} days`});
+  const ts = chron.map(w => Date.parse(w.start_time)); let gap = 0, gapEnd = null;
+  for (let i = 1; i < ts.length; i++) if (ts[i] - ts[i-1] > gap) { gap = ts[i] - ts[i-1]; gapEnd = chron[i]; }
+  const gapDays = Math.round(gap / DAY);
+  if (gapDays >= 14) facts.push({who:chars["The Treadmill"] || most, kind:"gap", score:10 + gapDays/30, n:`${gapDays} days`, back:gapEnd.title});
+  if (!facts.length) facts.push({who:most, kind:"newbie", score:5, n:`${W.length} workouts`});
+  facts.sort((a,b) => b.score - a.score);
+  return { chars, facts, total, legSets, workouts:W.length };
+}
+
+// ---------------- LLM stand-in: voiced templates, number wrapped in <c> ----------------
+const C = s => `<span class="circ">${s}</span>`;
+function line(f) {
+  switch (f.kind) {
+    case "abandoned": return `Day ${f.n} since he last touched me. We had ${f.sessions} good sessions. I still smell his chalk. I have started collecting dust as a personality.`;
+    case "frozen":    return `He did ${C(f.n)} again. That's ${f.streak} sessions in a row. Same weight. Same reps. I think he's scared of me.`;
+    case "crutch":    return `${C(f.n + "%")} of everything he lifts, he lifts on me. The others are starting to talk. Let them.`;
+    case "note":      return `He wrote "${f.note}" in his notes ${C(f.n + " times")}. Then put ${f.kg}kg on me anyway. I admire him. I am also worried.`;
+    case "never":     return `${C(f.n)} sets were legs. We have never met. I keep the safety pins at his height, just in case.`;
+    case "legs":      return `Only ${C(f.n)} of his sets were legs. I've been reduced to a coat hanger. A very expensive coat hanger.`;
+    case "slow":      return `We spent ${C(f.n)} together. Mostly he looked at his phone. I think this is love.`;
+    case "title":     return `He called it "${f.title.replace(/\s*💪/,"")}". It started at ${C(f.n)}. I don't know who he's lying to, but it isn't me.`;
+    case "warmup":    return `${C(f.n)}. I am a foam roller. I am right here. I have always been right here.`;
+    case "late":      return `He logged today's workout ${C(f.n)} later. From memory. He remembered more sets than I did.`;
+    case "gap":       return `He disappeared for ${C(f.n)}. No note. No text. Then he walked in like nothing happened and called it "${f.back}". I said nothing. I'm a treadmill.`;
+    case "newbie":    return `We only met ${C(f.n)} ago. He's shy. I'm a lot. Give it time.`;
+  }
+}
+const chatLine = f => line(f).replace(/<span class="circ">(.*?)<\/span>/g, '<span class="num">$1</span>');
+
+// ---------------- doodles (line art, roughened) ----------------
+const ICON = {
+  rack:`<path d="M20 100V10M80 100V10M10 100h20M70 100h20M8 40h84M20 40l-6-4M80 40l6-4M2 40h6M92 40h6"/><path d="M80 10l-14 14M80 18l-8 8M74 10l6 6" opacity=".6"/>`,
+  bench:`<path d="M10 55h80v10H10zM25 65v30M75 65v30M15 95h20M65 95h20"/>`,
+  barbell:`<path d="M5 50h90M18 32v36M26 28v44M74 28v44M82 32v36"/>`,
+  dumbbell:`<path d="M30 50h40M20 36v28M28 32v36M72 32v36M80 36v28"/>`,
+  cable:`<path d="M20 98V8h40v90M60 20h22v20M82 40v30M76 70h12M28 98h-14M66 98h-12"/><circle cx="60" cy="20" r="5"/>`,
+  legpress:`<path d="M10 90l70-60M70 22l22 18M14 80h30v15"/>`,
+  pullup:`<path d="M10 20h80M20 20v80M80 20v80"/>`,
+  treadmill:`<path d="M8 85h80l4-10H12zM70 75l12-50h8"/>`,
+  roller:`<ellipse cx="22" cy="50" rx="10" ry="22"/><path d="M22 28h58M22 72h58"/><ellipse cx="80" cy="50" rx="10" ry="22"/>`,
+};
+const svg = (icon, cls="") => `<svg viewBox="0 0 100 105" class="rough ${cls}" fill="none" stroke="#1d2a4a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICON[icon]||ICON.cable}</svg>`;
+
+// multi-voice cards: never repeat a joke kind or a speaker
+function varied(facts, n) { const k = new Set(), w = new Set(), out = [];
+  for (const f of facts) if (!k.has(f.kind) && !w.has(f.who.name)) { k.add(f.kind); w.add(f.who.name); out.push(f); }
+  return out.slice(0, n); }
+// ---------------- variants ----------------
+const V = {
+  A: { name:"Diary page", render(r) { const f = r.facts[0];
+    return `<div class="stage A"><div class="tear"></div><div class="coffee"></div>
+      ${svg(f.who.icon, "doodle")}
+      <div class="day">${f.day != null ? "Day " + f.day : "Dear diary,"}</div><div class="who">— ${f.who.name}</div>
+      <div class="entry">${line(f)}</div>
+      <div class="src">* from his last ${r.workouts} workouts. real numbers.</div>
+      <div class="tape">what does YOUR equipment think of you? → gymdiary.app</div></div>`; } },
+  B: { name:"Logbook (on connect)", render(r) {
+    const top = varied(r.facts, 3);
+    return `<div class="stage B"><div class="title">Found in locker 114<b>The equipment kept notes on you.</b></div>
+      ${top.map(f => `<div class="slip">${svg(f.who.icon)}<div class="h">${f.who.name}${f.day!=null?" · day "+f.day:""}</div><div class="t">${line(f)}</div></div>`).join("")}
+      <div class="foot">${r.workouts} workouts read · nothing made up · gymdiary.app</div></div>`; } },
+  C: { name:"Group chat", render(r) {
+    const fs = varied(r.facts, 4), t = ["06:02","06:03","06:05","06:11"];
+    return `<div class="stage C"><div class="bar"><div class="av">${svg("rack")}</div><div><b>gym floor 🏋️ (no humans)</b><small>Squat Rack, Bench, Dumbbells, Foam Roller</small></div></div>
+      <div class="msgs"><div class="sys">He just finished a workout.</div>
+      ${fs.map((f,i) => `<div class="m"><div class="n" style="color:${["#c8321e","#1f7a4d","#6a3fb5","#b26b00"][i]}">${f.who.name.replace("The ","")}</div>${chatLine(f)}<time>${t[i]}</time></div>`).join("")}
+      <div class="m"><div class="n" style="color:#1f7a4d">Treadmill</div>he walked past me again 🙃<time>06:12</time></div></div>
+      <div class="foot">screenshot from the equipment group chat · gymdiary.app</div></div>`; } },
+};
+
+// ---------------- wiring + state panel ----------------
+const keys = Object.keys(V), q = new URLSearchParams(location.search);
+let cur = keys.includes(q.get("variant")) ? q.get("variant") : "A", per = q.get("persona") || "bench";
+function draw() {
+  const r = castEquipment(persona(per));
+  document.getElementById("stage").outerHTML = V[cur].render(r).replace('class="stage', 'id="stage" class="stage');
+  document.getElementById("label").textContent = `${cur} · ${V[cur].name}`;
+  document.getElementById("persona").value = per;
+  document.getElementById("state").innerHTML = `<h3>Casting (castEquipment)</h3><table>${Object.values(r.chars).map(c =>
+    `<tr><td>${c.name}</td><td>${c.sessions} sess</td><td>${c.sets} sets</td><td>last ${daysAgo(c.last)}d</td></tr>`).join("")}</table>
+    <h3>Facts, ranked (top → card)</h3><table>${r.facts.map((f,i) => `<tr class="${i?"":"win"}"><td>${f.score.toFixed(1)}</td><td>${f.kind}</td><td>${f.who.name}</td><td>${f.n}</td></tr>`).join("")}</table>
+    <h3>Totals</h3>${r.workouts} workouts · ${r.total} working sets · ${r.legSets} leg sets`;
+  history.replaceState(null, "", `?variant=${cur}&persona=${per}`);
+}
+const step = d => { cur = keys[(keys.indexOf(cur) + d + keys.length) % keys.length]; draw(); };
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+document.getElementById("persona").onchange = e => { per = e.target.value; draw(); };
+addEventListener("keydown", e => { if (e.target.closest("input,textarea,select,[contenteditable]")) return;
+  if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+draw();
+</script>
+</body>
+</html>

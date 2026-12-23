@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { after } from "next/server";
+import { after, connection } from "next/server";
 import { Suspense } from "react";
 import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
@@ -61,6 +61,9 @@ async function Connection({ searchParams }: { searchParams: Params }) {
       </>
     );
   }
+  // Partial Prefetching also renders this for the session's App Shell, where the Hevy fetch gets aborted
+  // (HANGING_PROMISE_REJECTION): wait for the real request so Hevy is called once per visit.
+  await connection();
   const sync = () =>
     syncLifter(lifter.id).then(
       () => null,

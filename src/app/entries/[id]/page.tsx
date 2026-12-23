@@ -1,30 +1,17 @@
-import { and, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { CardActions } from "@/cards/card-actions";
-import { db } from "@/db";
-import { entries } from "@/db/schema";
 import { attachOff } from "@/lib/attach";
-import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { lifterEntry } from "@/lib/entry";
+import { SESSION_COOKIE } from "@/lib/session";
 import { LockerNote, nameOf } from "../../logbook-view";
 
 type Params = Promise<{ id: string }>;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 // The signed-in lifter's entry, or null. Cached per request: the metadata and the page both ask.
-const findEntry = cache(async (id: string) => {
-  const lifterId = verifySession((await cookies()).get(SESSION_COOKIE)?.value);
-  if (!lifterId || !UUID.test(id)) return null;
-  const [entry] = await db
-    .select({ id: entries.id, text: entries.text, character: entries.character, createdAt: entries.createdAt, workoutId: entries.workoutId, attachedAt: entries.attachedAt })
-    .from(entries)
-    .where(and(eq(entries.id, id), eq(entries.lifterId, lifterId)))
-    .limit(1);
-  return entry ?? null;
-});
+const findEntry = cache(async (id: string) => lifterEntry((await cookies()).get(SESSION_COOKIE)?.value, id));
 
 // Same UTC date as the card (src/cards/card.tsx).
 const dayOf = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });

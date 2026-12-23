@@ -73,3 +73,17 @@ export const entries = pgTable(
   },
   (t) => [index("entries_lifter_created_idx").on(t.lifterId, t.createdAt)],
 );
+
+// Web Push do navegador do lifter (recados). Um por navegador; `timeZone` é o fuso do navegador (IANA), para os limites de horário.
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    endpoint: text("endpoint").primaryKey(),
+    lifterId: lifterId(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    timeZone: text("time_zone").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("push_subscriptions_lifter_idx").on(t.lifterId)],
+);

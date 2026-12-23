@@ -8,6 +8,18 @@ import { write, saveWritings, type Written } from "@/writer/writer";
 import { syncLifter } from "./hevy-sync";
 
 /**
+ * A escalação cujo tipo está há mais tempo sem aparecer, para cada texto trazer outra voz.
+ * `past`: tipos já usados, do mais novo ao mais antigo. Empate (vários nunca usados) fica com o primeiro de `castings`.
+ */
+export function leastRecent<C extends { type: string }>(castings: C[], past: string[]): C {
+  const age = (type: string) => {
+    const i = past.indexOf(type);
+    return i === -1 ? Infinity : i;
+  };
+  return castings.reduce((a, b) => (age(b.type) > age(a.type) ? b : a));
+}
+
+/**
  * Página do diário depois de um treino: sincroniza o cache, recalcula os fatos e grava uma entrada.
  * Escolhe a escalação cujo tipo de fato está há mais tempo sem aparecer, para cada treino trazer outra voz.
  * Null quando o histórico ainda não rende nenhum fato. `workoutId` fica na entrada: é nele que a página pode ser anexada.
@@ -24,14 +36,7 @@ export async function writeDiaryPage(lifterId: string, workoutId: string): Promi
   const castings = castFacts(facts, templates);
   if (!castings.length) return null;
 
-  // `past` vem do mais novo ao mais antigo: índice maior = usado há mais tempo; nunca usado = Infinity.
-  // Empate (vários nunca usados) fica com o primeiro na ordem de prioridade do castFacts.
-  const age = (type: string) => {
-    const i = past.findIndex((p) => p.type === type);
-    return i === -1 ? Infinity : i;
-  };
-  const casting = castings.reduce((a, b) => (age(b.type) > age(a.type) ? b : a));
-
+  const casting = leastRecent(castings, past.map((p) => p.type));
   const page = await write(casting, facts, "entry");
   await saveWritings(lifterId, [page], workoutId);
   return page;

@@ -51,17 +51,39 @@ export function keyNumber({ type }: Casting, f: Facts): string {
 // Appearance, weight and body composition are off limits: the joke is about training behaviour.
 const BODY = /\b(body|bodies|fat|belly|gut|skinny|thin|physique|bmi|chubby|overweight|ripped|shredded|jacked|calories|appearance|waist|spine|skin|(lose|losing|lost|gain|gaining|gained) weight)\b/i;
 // Hevy has no gender (#21): the lifter is always "you".
-const GENDERED = /\b(he|she|him|his|her|hers|man|woman|guy|girl|lady|dame|dude|bro|sir|madam)\b/i;
+const GENDERED = /\b(he|she|him|his|her|hers|himself|herself|m[ae]n|wom[ae]n|gentlem[ae]n|guys?|girls?|boys?|lady|ladies|dames?|dudes?|bros?|sirs?|madams?|ma'am)\b/i;
 const numbers = (s: string) => (s.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).map(Number);
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// Capitalised only, so "may" and "march" as verbs pass. Plurals ("Mondays") count.
+const CALENDAR = new RegExp(`\\b(${[...DAYS, ...MONTHS].join("|")})s?\\b`, "g");
+// "one" is left out: it's mostly a pronoun ("no one", "the one").
+const WORD_NUMBERS: Record<string, number> = Object.fromEntries(
+  [..."two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ").map((w, i) => [w, i + 2]),
+   ..."thirty forty fifty sixty seventy eighty ninety".split(" ").map((w, i) => [w, 30 + i * 10]),
+   ["dozen", 12], ["hundred", 100], ["thousand", 1000]],
+);
+// Time of day and weather: made up unless the fact says so (a workout titled "Morning Push").
+const SCENERY = /\b(morning|afternoon|evening|tonight|night|midnight|dawn|dusk|rain|rained|raining|rainy|snow|snowed|snowing|storm|stormy|sunny|weather)\b/gi;
+const WORD_NUMBER = new RegExp(`\\b(${Object.keys(WORD_NUMBERS).join("|")})\\b`, "gi");
 
 /** Null when the text follows the rules, else the reason (fed back to the LLM on retry). `fact`: every number in the text must come from it. */
 export function checkText(text: string, number: string, kind: Kind, fact?: unknown): string | null {
   const plain = text.replace(/(\d),(?=\d{3}\b)/g, "$1");
   if (!new RegExp(`(?<![\\d.])${number}(?!\\d|\\.\\d)`).test(plain)) return `it must contain the number ${number}, in digits`;
   if (fact !== undefined) {
-    const allowed = new Set([...numbers(JSON.stringify(fact)), Number(number)]);
+    const json = JSON.stringify(fact);
+    const allowed = new Set([...numbers(json), Number(number)]);
     const invented = numbers(text).filter((n) => !allowed.has(n));
     if (invented.length) return `it uses numbers that are not in the fact (${invented.join(", ")})`;
+    const spelled = [...text.matchAll(WORD_NUMBER)].map((m) => m[0]).filter((w) => !allowed.has(WORD_NUMBERS[w.toLowerCase()]));
+    if (spelled.length) return `it spells out numbers that are not in the fact (${spelled.join(", ")}); write only the fact's numbers, in digits`;
+    // A month in an ISO date of the fact ("2026-06-01") is fair game; a weekday isn't spelled anywhere, so it must be literal.
+    const months = new Set([...json.matchAll(/\d{4}-(\d{2})-\d{2}/g)].map((m) => MONTHS[Number(m[1]) - 1]));
+    const calendar = [...text.matchAll(CALENDAR)].map((m) => m[1]).filter((w) => !json.includes(w) && !months.has(w));
+    if (calendar.length) return `it names days or months that are not in the fact (${calendar.join(", ")})`;
+    const scenery = [...text.matchAll(SCENERY)].map((m) => m[0]).filter((w) => !json.toLowerCase().includes(w.toLowerCase()));
+    if (scenery.length) return `it invents a time of day or weather (${scenery.join(", ")}) that is not in the fact`;
   }
   if (kind === "entry" && text.trim().split(/\s+/).length > ENTRY_MAX_WORDS) return `it must be at most ${ENTRY_MAX_WORDS} words`;
   if (kind === "note" && text.length > NOTE_MAX_CHARS) return `it must be at most ${NOTE_MAX_CHARS} characters`;
@@ -70,21 +92,24 @@ export function checkText(text: string, number: string, kind: Kind, fact?: unkno
   return null;
 }
 
+// Hevy titles can be ~100 chars; clip at a word so the recado fits NOTE_MAX_CHARS and the entry the word limit.
+const clip = (t: string, max = 40) => (t.length <= max ? t : `${t.slice(0, max).replace(/\s+\S*$/, "")}…`);
+
 /** The character's ready-made text, used when the LLM fails or there's no key. */
 export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
   const n = keyNumber(c, f);
   const me = name(c);
   const t: Record<Casting["type"], () => [entry: string, note: string]> = {
     crutch: () => [
-      `${n} of your ${f.crutch!.totalWorkouts} workouts had me in them. ${f.crutch!.title}. You call it routine. I call it us. Don't you dare try something new.`,
+      `${n} of your ${f.crutch!.totalWorkouts} workouts had me in them. ${clip(f.crutch!.title)}. You call it routine. I call it us. Don't you dare try something new.`,
       `${n} workouts together. You're coming back today, right?`,
     ],
     swapped: () => [
-      `${n} sessions we had, you and me. Then you met ${f.swapped!.to}. You didn't even say goodbye. I hope you're happy. I'm not.`,
+      `${n} sessions we had, you and me. Then you met ${clip(f.swapped!.to)}. You didn't even say goodbye. I hope you're happy. I'm not.`,
       `${n} sessions, and you left me. I'm still here.`,
     ],
     abandoned: () => [
-      `${n} days since you last did ${f.abandoned!.title} with me. ${f.abandoned!.workouts} times you came back. Then nothing. If anyone asks, tell them I was good to you.`,
+      `${n} days since you last did ${clip(f.abandoned!.title)} with me. ${f.abandoned!.workouts} times you came back. Then nothing. If anyone asks, tell them I was good to you.`,
       `${n} days. Still here. Still waiting for you.`,
     ],
     longestGap: () => [
@@ -106,7 +131,7 @@ export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
       `${n} sets. Just saying hi. You never do.`,
     ],
     frozenLoad: () => [
-      `${f.frozenLoad!.weightKg} kg for ${f.frozenLoad!.reps}. ${n} sessions in a row. Same ${f.frozenLoad!.title}. I'm not saying you should add a plate. I'm just saying you could.`,
+      `${f.frozenLoad!.weightKg} kg for ${f.frozenLoad!.reps}. ${n} sessions in a row. Same ${clip(f.frozenLoad!.title)}. I'm not saying you should add a plate. I'm just saying you could.`,
       `${n} sessions at ${f.frozenLoad!.weightKg} kg. Are you feeling brave today?`,
     ],
     warmup: () => [
@@ -118,8 +143,8 @@ export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
       `${n} seconds per set. I know what you were doing.`,
     ],
     title: () => [
-      `"${f.title!.mostCommon.title}". ${n} times. I keep your stuff, I don't judge. But you could call it something else. Just once.`,
-      `"${f.title!.mostCommon.title}", ${n} times. You could surprise me.`,
+      `"${clip(f.title!.mostCommon.title)}". ${n} times. I keep your stuff, I don't judge. But you could call it something else. Just once.`,
+      `"${clip(f.title!.mostCommon.title)}", ${n} times. You could surprise me.`,
     ],
   };
   return t[c.type]()[kind === "entry" ? 0 : 1];
@@ -127,15 +152,16 @@ export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
 
 const SYSTEM = `You write one short diary line in the voice of a gym character (equipment, a muscle, the locker or a day of the week) about the lifter who trains there.
 Rules:
-- Use the one fact given, with its exact number written in digits. Every number you write must come from the fact. Never invent events, places or numbers.
+- Use the one fact given, with its exact number written in digits. Every number you write must come from the fact, and never spell numbers out in words.
+- Never invent anything the fact doesn't say: no day of the week, date, month, time of day, weather (rain, snow, the cold), place, other people or events. Only name a day or month if the fact contains it.
 - Entry: at most ${ENTRY_MAX_WORDS} words, ending with a twist (the last sentence changes the meaning). Note (recado): one notification line, at most ${NOTE_MAX_CHARS} characters.
 - Specific beats adjectives: counts, dates, exercise names.
 - Never talk about appearance, weight, the body or body composition. The joke is about training behaviour.
 - Speak to the lifter in second person ("you"). Never "he", "she" or gendered words (man, woman, guy, girl, dame).
 - English. Reply with the text only, no quotes.
 Examples of tone:
-- Hurt ex: "March 12. You used me like any other Thursday. March 19, I saw you across the room. With the cable. Eleven sessions we had. It took you seven days."
-- Noir: "November 27th. You walked out into the cold and didn't come back. 66 days. When you showed up in February, you didn't explain. They never do."
+- Hurt ex: "11 sessions we had. Then I saw you across the room. With the cable. You didn't even look back."
+- Noir: "66 days. You walked out and didn't come back. When you finally showed up again, you didn't explain. They never do."
 - Passive-aggressive: "REMINDER: the gym is open on Saturdays. You've come 27 Mondays and 4 Saturdays. Saturday says hi. Saturday is fine."
 - Exhausted: "234 sets. More than chest. More than arms. I didn't ask for this. I'm a core, not a career."
 - Needy: "3 sets in 14 months. Out of 1,400. I hold every single weight you lift and you have never once asked how I'm doing."`;

@@ -32,6 +32,31 @@ describe("validação", () => {
     expect(checkText("Locker 41 here. You left me for 192 days.", "192", "entry", fact)).toMatch(/not in the fact \(41\)/);
   });
 
+  it("não inventa dia, mês nem número por extenso que não estejam no fato", () => {
+    const fact = { days: 192, from: "2026-06-01T07:00:00Z" };
+    expect(checkText("Tuesday. You left me for 192 days.", "192", "entry", fact)).toMatch(/days or months.*Tuesday/);
+    expect(checkText("192 days since March. You never called.", "192", "entry", fact)).toMatch(/March/);
+    expect(checkText("Since June, 192 days. You may come back.", "192", "entry", fact)).toBeNull();
+    expect(checkText("192 days. Three times you almost came back.", "192", "entry", fact)).toMatch(/spells out.*Three/);
+    expect(checkText("192 days. No one asked you why.", "192", "entry", fact)).toBeNull();
+    const weekdays = { top: { day: "Monday", count: 9 }, zero: ["Saturday"] };
+    expect(checkText("9 Mondays. Saturday says hi to you.", "9", "entry", weekdays)).toBeNull();
+    expect(checkText("9 Mondays and nine excuses from you.", "9", "entry", weekdays)).toBeNull();
+    expect(checkText("9 Mondays. Friday misses you.", "9", "entry", weekdays)).toMatch(/Friday/);
+    expect(checkText("192 days. You left in the rain.", "192", "entry", fact)).toMatch(/weather \(rain\)/);
+    expect(checkText("9 Morning Pushes, all you.", "9", "entry", { title: "Morning Push", count: 9 })).toBeNull();
+    expect(checkText("192 days. Tonight you came back.", "192", "entry", fact)).toMatch(/Tonight/);
+  });
+
+  it("regenera quando a LLM inventa o dia ou o clima", async () => {
+    const facts = extractFacts(benchBro);
+    const c = castFacts(facts, benchBro.templates).find((x) => x.type === "crutch")!;
+    const llm = vi.fn<Llm>().mockResolvedValueOnce(`Tuesday. ${keyNumber(c, facts)} times you came in from the rain.`).mockImplementation(simulatedLlm);
+    expect(await write(c, facts, "entry", llm)).toMatchObject({ source: "llm" });
+    expect(llm.mock.calls[1][0].user).toMatch(/rejected because it names days or months that are not in the fact \(Tuesday\)/);
+    expect(llm.mock.calls[0][0].system).toMatch(/no day of the week.*weather.*place, other people/);
+  });
+
   it("no máximo 45 palavras na entrada e ~110 caracteres no recado", () => {
     expect(checkText(`You did 9. ${"word ".repeat(43)}`, "9", "entry")).toMatch(/45/);
     expect(checkText(`You did 9. ${"x".repeat(NOTE_MAX_CHARS)}`, "9", "note")).toMatch(/characters/);
@@ -40,6 +65,8 @@ describe("validação", () => {
   it("segunda pessoa e nunca fala de corpo", () => {
     expect(checkText("He came 9 times.", "9", "entry")).toMatch(/you/);
     expect(checkText("9 times you shut my door like a man with secrets.", "9", "entry")).toMatch(/gendered/);
+    for (const w of ["Dames", "dames", "men", "Women", "guys", "girls", "ladies", "dudes", "bros", "sirs", "gentlemen", "boys", "himself"])
+      expect(checkText(`9 times you came. ${w} noticed.`, "9", "entry"), w).toMatch(/gendered/);
     expect(checkText("You came 9 times and your belly noticed.", "9", "entry")).toMatch(/body/);
     expect(checkText("9 sessions. Your body deserves better.", "9", "entry")).toMatch(/body/);
   });
@@ -63,6 +90,25 @@ describe.each(Object.entries(personas))("%s", (_, persona) => {
   it("o texto pronto de cada papel passa na validação", () => {
     for (const c of castings)
       for (const kind of ["entry", "note"] as const) expect(checkText(fallbackText(c, facts, kind), keyNumber(c, facts), kind, facts[c.fact])).toBeNull();
+  });
+});
+
+describe("texto pronto com título longo (~100 caracteres)", () => {
+  const long = "Push Pull Legs Upper Lower Chest Back Shoulders Arms Accessories Finisher Superset Circuit Program A";
+  it.each([["Bench Bro", benchBro], ["January Ghost", januaryGhost]] as const)("%s: recado cabe e entrada passa", (_, persona) => {
+    const facts = structuredClone(extractFacts(persona));
+    if (facts.crutch) facts.crutch.title = long;
+    if (facts.swapped) facts.swapped.to = long;
+    if (facts.abandoned) facts.abandoned.title = long;
+    if (facts.frozenLoad) facts.frozenLoad.title = long;
+    if (facts.title) facts.title.mostCommon.title = long;
+    const castings = castFacts(facts, persona.templates);
+    expect(castings.some((c) => ["crutch", "swapped", "abandoned", "frozenLoad", "title"].includes(c.type))).toBe(true);
+    for (const c of castings)
+      for (const kind of ["entry", "note"] as const) {
+        const text = fallbackText(c, facts, kind);
+        expect(checkText(text, keyNumber(c, facts), kind, facts[c.fact]), `${c.type} ${kind}: ${text}`).toBeNull();
+      }
   });
 });
 

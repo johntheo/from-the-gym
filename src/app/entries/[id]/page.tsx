@@ -7,6 +7,7 @@ import { CardActions } from "@/cards/card-actions";
 import { attachOff } from "@/lib/attach";
 import { lifterEntry } from "@/lib/entry";
 import { SESSION_COOKIE } from "@/lib/session";
+import { AppBar } from "../../app-bar";
 import { LockerNote, nameOf } from "../../logbook-view";
 
 type Params = Promise<{ id: string }>;
@@ -33,14 +34,18 @@ async function Entry({ params }: { params: Params }) {
       <h1>Page from {dayOf(entry.createdAt)}</h1>
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-lifter PNG route; next/image would proxy and cache it */}
       <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${entry.text}`} style={cardBox} />
-      <CardActions entryId={entry.id} attachToHevy={{ off: attachOff(entry), added: !!entry.attachedAt && entry.attachPendingMedia === null }} />
+      <div className="note">
+        <CardActions entryId={entry.id} attachToHevy={{ off: attachOff(entry), added: !!entry.attachedAt && entry.attachPendingMedia === null }} />
+      </div>
     </>
   );
 }
 
 export default function EntryPage({ params }: { params: Params }) {
   return (
-    <main style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
+    <>
+    <AppBar />
+    <main className="stack" style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
       <Suspense
         fallback={
           <>
@@ -55,5 +60,6 @@ export default function EntryPage({ params }: { params: Params }) {
         Back to your Logbook
       </Link>
     </main>
+    </>
   );
 }

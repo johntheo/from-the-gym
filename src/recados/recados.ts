@@ -100,8 +100,8 @@ export async function sendRecado(
 
   const recado = await write(casting, facts, "note", llm);
   await saveWritings(lifterId, [recado]);
-  // The tap opens the caixa de recados (id="notes" on page.tsx).
-  const payload = { title: CAST.find((c) => c.id === casting.character)!.name, body: recado.text, url: "/#notes" };
+  // The tap opens the caixa de recados (/notes).
+  const payload = { title: CAST.find((c) => c.id === casting.character)!.name, body: recado.text, url: "/notes" };
   const statuses = await Promise.all(
     subs.map(async (s) => {
       const status = await push({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload).catch((err) => {

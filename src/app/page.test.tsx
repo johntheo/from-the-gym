@@ -4,7 +4,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { lifters } from "@/db/schema";
+import { entries, lifters, workouts } from "@/db/schema";
 import { encrypt } from "@/lib/crypto";
 import { signSession } from "@/lib/session";
 
@@ -40,6 +40,10 @@ const findByText = (node: ReactNode, text: string): ReactElement | undefined => 
 };
 
 let lifterId: string;
+/** Só o <main>: a folha do menu (um <dialog> fechado) também está no HTML. */
+const main = (html: string) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+const entry = (fields: Partial<typeof entries.$inferInsert> = {}) =>
+  db.insert(entries).values({ lifterId, kind: "entry", fact: "f", type: "t", character: "the-barbell", role: "noir", text: "100 kg for 5.", source: "fallback", ...fields });
 
 beforeEach(async () => {
   vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
@@ -89,8 +93,8 @@ it("token recusado: bilhete com título e botão, primeiro na página, e conta o
   expect(alert).toContain('<h2 id="hevy-alert">HEVY DISCONNECTED</h2>');
   expect(alert).toContain("deleted within <span class=\"circ\">2</span> days");
   expect(alert).toContain('<a class="tape" href="/oauth/connect">Reconnect Hevy</a>');
-  // Nada focável antes do botão de reconectar.
-  expect(html.slice(0, html.indexOf(alert))).not.toMatch(/<(a|button|summary|input)\b/);
+  // Nada focável entre a barra e o botão de reconectar.
+  expect(html.slice(html.indexOf("</header>"), html.indexOf(alert))).not.toMatch(/<(a|button|summary|input)\b/);
   expect(html).not.toContain('role="alert"');
   expect(html).toContain("Hevy stopped answering for jane_lifts.");
   expect(html).not.toContain("Connected to Hevy as");
@@ -120,9 +124,67 @@ it("dados apagados: o aviso diz o próximo passo conforme a Hevy está conectada
   expect(html).not.toContain("still connected");
 });
 
-it("sem sessão: Connect Hevy", async () => {
+it("sem sessão: começa por um bilhete de exemplo com selo, uma linha de copy e o Connect Hevy", async () => {
   cookie.value = "";
-  expect(await render()).toContain("Connect Hevy");
+  const m = main(await render());
+  const stamp = m.indexOf("Example, not real data");
+  expect(stamp).toBeGreaterThan(-1);
+  expect(m.indexOf("From an example diary")).toBeGreaterThan(stamp);
+  expect(m.indexOf("writes you notes like this one")).toBeGreaterThan(stamp);
+  expect(m.indexOf('<a class="tape" href="/oauth/connect">Connect Hevy</a>')).toBeGreaterThan(m.indexOf("writes you notes like this one"));
+  expect(m).toContain("Read a whole example diary");
+  // Exemplo não tem página para compartilhar.
+  expect(m).not.toContain("Share");
+});
+
+it("sem sessão: o menu traz Connect Hevy, o exemplo e Privacy, e diz que não é da Hevy", async () => {
+  cookie.value = "";
+  const html = await render();
+  const menu = html.slice(html.indexOf("<dialog"), html.indexOf("</dialog>"));
+  expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-label="Menu"/);
+  expect(menu).toContain('href="/oauth/connect"');
+  expect(menu).toContain('href="/example"');
+  expect(menu).toContain('href="/privacy"');
+  expect(menu).toContain("Works with Hevy. Not made by Hevy.");
+});
+
+describe("logado, com páginas", () => {
+  it("a barra e o primeiro bilhete, sem título nem texto no meio; cada bilhete tem Share e não é link", async () => {
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: {} });
+    await entry({ createdAt: new Date("2026-11-30T12:00:00Z") });
+    await entry({ character: "the-flat-bench", createdAt: new Date("2026-11-23T12:00:00Z") });
+    const html = await render();
+    const m = main(html);
+    expect(html).not.toContain("Your gym kept notes on you.");
+    expect(html).not.toContain("Your gym keeps a diary about you.");
+    expect(m.slice(0, m.indexOf('class="slip'))).not.toMatch(/<(p|h1|h2)\b(?![^>]*sr-only)/);
+    expect(m).not.toContain('href="/entries/');
+    expect(m.match(/<button[^>]*aria-haspopup="dialog"[^>]*>.*?Share<\/span><\/button>/g)).toHaveLength(2);
+    // Written together on the first visit: the day they were written isn't a workout's day.
+    expect(m.match(/Your first page/g)).toHaveLength(2);
+    expect(m).not.toContain("Mon, Nov 30");
+  });
+
+  it("o menu tem recados, textos, dados, Privacy, Erase e Disconnect; nada disso fica na página", async () => {
+    const html = await render();
+    const menu = html.slice(html.indexOf("<dialog"), html.indexOf("</dialog>"));
+    for (const t of ["Notes left for you", "Let your gym text you", 'role="switch"', "Connected to Hevy as jane_lifts", 'href="/privacy"', "Erase my data", "Disconnect &amp; delete everything", "Works with Hevy"])
+      expect(menu).toContain(t);
+    expect(menu).toMatch(/href="\/notes\?since=\d+"/);
+    expect(main(html)).not.toContain("Erase my data");
+    expect(html).not.toContain("<footer");
+  });
+
+  it("recados novos (depois da última visita): contagem no menu e ponto na barra", async () => {
+    await db.update(lifters).set({ lastSeenAt: new Date(Date.now() - 60_000) }).where(like(lifters.hevyUserId, "pagetest-%"));
+    await entry({ kind: "note", createdAt: new Date(Date.now() - 120_000) });
+    expect(await render()).not.toContain("new</span>");
+    await entry({ kind: "note" });
+    await entry({ kind: "note" });
+    const html = await render();
+    expect(html).toContain("2 new</span>");
+    expect(html).toMatch(/<button[^>]*aria-label="Menu, 2 new notes"/);
+  });
 });
 
 it("erro do OAuth: bilhete com título (region), não role=alert, antes do Connect", async () => {
@@ -131,7 +193,7 @@ it("erro do OAuth: bilhete com título (region), não role=alert, antes do Conne
   const note = html.match(/<section class="note" role="region" aria-labelledby="oauth-error">.*?<\/section>/)?.[0] ?? "";
   expect(note).toMatch(/<h2 id="oauth-error">NOT CONNECTED<\/h2>.*You didn&#x27;t connect Hevy/);
   expect(note).toContain('<a class="tape" href="/oauth/connect">Connect Hevy</a>');
-  expect(html.match(/Connect Hevy<\/a>/g)).toHaveLength(1);
+  expect(main(html).match(/Connect Hevy<\/a>/g)).toHaveLength(1);
   expect(html).not.toContain('role="alert"');
 });
 
@@ -157,7 +219,7 @@ describe("primeira visita (synced_at null) com a Hevy falhando", () => {
     expect(note).toMatch(/<h2 id="sync-error">HEVY DIDN&#x27;T ANSWER<\/h2>.*couldn&#x27;t read your Hevy/);
     // O botão de tentar de novo é o primeiro focável da página.
     expect(note).toContain('<a class="tape" href="/">Try again</a>');
-    expect(html.slice(0, html.indexOf(note))).not.toMatch(/<(a|button|summary|input)\b/);
+    expect(html.slice(html.indexOf("</header>"), html.indexOf(note))).not.toMatch(/<(a|button|summary|input)\b/);
     expect(html).not.toContain('role="alert"');
     expect(html).not.toContain("0 workouts");
     expect(html).not.toContain("Reconnect Hevy");

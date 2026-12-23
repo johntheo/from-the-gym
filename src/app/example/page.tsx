@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { januaryGhost } from "@/facts/personas/january-ghost";
 import { exampleLogbook } from "@/logbook/logbook";
+import { AppBar, OutMenu } from "../app-bar";
 import { Logbook } from "../logbook-view";
 
 export const metadata: Metadata = {
@@ -12,7 +12,9 @@ export const metadata: Metadata = {
 // Example diary: the January Ghost persona, ready-made text, no attach button.
 export default function Example() {
   return (
-    <main>
+    <>
+    <AppBar menu={<OutMenu />} menuTitle="From the Gym" />
+    <main className="stack">
       <h1>January Ghost</h1>
       <p className="subtitle">8 workouts in January. Then the gym started talking.</p>
       <p className="tape stamp">Example, not real data</p>
@@ -21,10 +23,7 @@ export default function Example() {
       <p>
         <a className="tape" href="/oauth/connect">Connect Hevy</a>
       </p>
-      <footer>
-        <Link href="/">Back</Link>
-        <Link href="/privacy">Privacy</Link>
-      </footer>
     </main>
+    </>
   );
 }

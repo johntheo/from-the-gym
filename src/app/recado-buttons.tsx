@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 // Both components below re-check the subscription when the other one changes it.
@@ -48,7 +48,16 @@ async function stopTexts() {
   window.dispatchEvent(new Event(CHANGED));
 }
 
-const STOPPED = "Texts stopped. Your notes still land here.";
+/** Asks for permission and subscribes this browser. Returns the state when the lifter said no; throws when it failed. */
+async function startTexts(): Promise<Push | undefined> {
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") return permission === "denied" ? "denied" : "later";
+  const reg = await navigator.serviceWorker.ready;
+  const subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(KEY) });
+  const res = await send("POST", "/push/subscribe", { subscription, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  if (!res.ok) throw new Error(String(res.status));
+  window.dispatchEvent(new Event(CHANGED));
+}
 
 const MESSAGES: Record<Push, string> = {
   loading: "",
@@ -60,51 +69,12 @@ const MESSAGES: Record<Push, string> = {
   unsupported: "This browser can't get texts. Your notes still land here.",
 };
 
-/** "Let your gym text you", "Stop the texts" and the demo "Get a note now". Shown after the first Logbook. */
+/** The demo "Get a note now", on /notes. Turning texts on and off is the menu's switch (TextsSwitch). */
 export function RecadoButtons() {
   const router = useRouter();
-  const [push, setPush] = usePush();
+  const [push] = usePush();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-
-  // The notification opens /#notes, but the caixa streams in after load, so the browser can't jump there by itself.
-  useEffect(() => {
-    if (location.hash !== "#notes") return;
-    // After hydration Next resets the scroll, so wait a beat.
-    const t = setTimeout(() => document.getElementById("notes")?.scrollIntoView(), 300);
-    return () => clearTimeout(t);
-  }, []);
-
-  async function letGymText() {
-    setBusy(true);
-    setStatus("");
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") return setPush(permission === "denied" ? "denied" : "later");
-      const reg = await navigator.serviceWorker.ready;
-      const subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(KEY) });
-      const res = await send("POST", "/push/subscribe", { subscription, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      if (!res.ok) throw new Error(String(res.status));
-      window.dispatchEvent(new Event(CHANGED));
-    } catch {
-      setStatus("Your gym couldn't get your number. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function stop() {
-    setBusy(true);
-    setStatus("");
-    try {
-      await stopTexts();
-      setStatus(STOPPED);
-    } catch {
-      setStatus("Your gym didn't hear you. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function sendNow() {
     setBusy(true);
@@ -124,18 +94,8 @@ export function RecadoButtons() {
     }
   }
 
-  const canAsk = push === "loading" || push === "off" || push === "later";
   return (
     <div className="recado-actions">
-      {canAsk && (
-        <>
-          <p>Your equipment will text you when you skip your usual day. One a day at most, three a week, never at night.</p>
-          {/* Rendered (disabled) while loading so the layout doesn't jump. */}
-          <button type="button" className="tape" onClick={letGymText} disabled={busy || push === "loading"}>
-            Let your gym text you
-          </button>
-        </>
-      )}
       <span className="try">
         <button type="button" className="plain" onClick={sendNow} disabled={busy}>
           Get a note now
@@ -143,33 +103,57 @@ export function RecadoButtons() {
         <span className="muted">try it</span>
       </span>
       <p className="muted" role="status">
-        {status || MESSAGES[push]}
+        {status || (push === "on" || push === "loading" ? "" : MESSAGES[push] || "Texts are off. Turn them on in the menu.")}
       </p>
-      {/* Discreet on purpose: turning texts off shouldn't be the loudest thing in the section. */}
-      {push === "on" && (
-        <button type="button" className="link" onClick={stop} disabled={busy}>
-          Stop the texts
-        </button>
-      )}
     </div>
   );
 }
 
-/** "Stop the texts" in "Your data", only when this browser gets texts. */
-export function StopTextsItem() {
-  const [push] = usePush();
-  const [result, setResult] = useState<"" | "stopped" | "error">("");
-  if (push !== "on" && result !== "stopped") return null;
+/** "Let your gym text you" as a switch, in the menu sheet. Off where this browser can't get texts, with the reason. */
+export function TextsSwitch() {
+  const [push, setPush] = usePush();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const id = useId();
+  const on = push === "on";
+  const can = on || push === "off" || push === "later";
+
+  async function toggle() {
+    if (!can || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (on) await stopTexts();
+      else {
+        const no = await startTexts();
+        if (no) setPush(no);
+      }
+    } catch {
+      setError(on ? "Your gym didn't hear you. Try again." : "Your gym couldn't get your number. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const line = error || (on ? "On. At most one note a day, never at night." : can || push === "loading" ? "Off. Your notes still land in the menu." : MESSAGES[push]);
   return (
-    <li>
-      {result !== "stopped" && (
-        <button type="button" className="plain" onClick={() => stopTexts().then(() => setResult("stopped"), () => setResult("error"))}>
-          Stop the texts
-        </button>
-      )}
-      <p className="muted" role="status">
-        {{ "": "Your gym stops texting this browser. Your notes stay here.", stopped: STOPPED, error: "Your gym didn't hear you. Try again." }[result]}
-      </p>
-    </li>
+    <div className="row switch-row">
+      <span className="row-text">
+        <span className="row-title" id={`${id}-label`}>Let your gym text you</span>
+        <span className="row-sub" id={`${id}-line`} role="status">{line}</span>
+      </span>
+      {/* aria-disabled, not disabled: it stays in the Tab order so the line above (its description) is heard. */}
+      <button
+        type="button"
+        role="switch"
+        className="switch"
+        aria-checked={on}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-line`}
+        aria-disabled={!can || busy || undefined}
+        aria-busy={busy}
+        onClick={toggle}
+      />
+    </div>
   );
 }

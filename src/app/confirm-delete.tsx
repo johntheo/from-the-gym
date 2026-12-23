@@ -2,10 +2,11 @@
 
 import type { KeyboardEvent } from "react";
 
-/** Esc closes an open warning and puts focus back on its summary (native <details> ignores Esc). */
+/** Esc closes an open warning and puts focus back on its summary (native <details> ignores Esc); the menu sheet around it stays open. */
 export function closeOnEscape(e: KeyboardEvent<HTMLDetailsElement>) {
   const details = e.currentTarget;
   if (e.key !== "Escape" || !details.open) return;
+  e.preventDefault(); // the <dialog>'s cancel is this keydown's default action
   details.open = false;
   details.querySelector("summary")?.focus();
 }

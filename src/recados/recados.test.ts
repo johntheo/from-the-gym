@@ -62,7 +62,7 @@ describe("job diário", () => {
     const [, payload] = mine[0];
     expect(payload.body.length).toBeLessThanOrEqual(NOTE_MAX_CHARS);
     expect(payload.title).toMatch(/\w/);
-    expect(payload.url).toBe("/#notes");
+    expect(payload.url).toBe("/notes");
     expect((await notes(gone.id)).map((r) => r.text)).toEqual([payload.body]);
     expect(await notes(quiet.id)).toHaveLength(0);
     expect(await notes(unsubscribed.id)).toHaveLength(0);
@@ -165,7 +165,7 @@ describe("Web Push", () => {
   it("sem as chaves no env não manda nada", async () => {
     vi.stubEnv("VAPID_PRIVATE_KEY", "");
     try {
-      expect(await webPush(sub, { title: "x", body: "y", url: "/#notes" })).toBe(0);
+      expect(await webPush(sub, { title: "x", body: "y", url: "/notes" })).toBe(0);
     } finally {
       vi.unstubAllEnvs();
     }

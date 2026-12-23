@@ -111,7 +111,7 @@ describe("GET /entries/:id/attach (preview)", () => {
     media = 3;
     const res = await get(await newEntry(owner));
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toMatch(/3/);
+    expect((await res.json()).error).toMatch(/full.*3 photos/);
   });
 
   it("is off, without calling Hevy, for a page with no workout or one already added", async () => {
@@ -181,9 +181,9 @@ describe("POST /entries/:id/attach (the lifter confirmed)", () => {
   }, 30_000);
 
   it.each([
-    [400, /3 photos|valid image/i],
-    [413, /10 MB/],
-    [415, /format/i],
+    [400, /3 photos/],
+    [413, /10 MB.*Download the square card/],
+    [415, /format.*Download the square card/],
     [403, /reconnect/i],
   ])("turns Hevy's %i into a message and lets the lifter try again", async (status, message) => {
     postStatus = status;

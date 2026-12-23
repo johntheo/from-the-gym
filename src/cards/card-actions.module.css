@@ -84,10 +84,27 @@
   color: var(--ink-muted);
 }
 
+/* Cancel: a plain typewriter link, like the downloads. */
+.cancel {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: var(--text-sm) var(--font-type);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.status:focus,
+.note p:focus {
+  outline: none;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-4);
+  gap: var(--space-3) var(--space-6);
+  align-items: center;
 }
 
 @media (prefers-reduced-motion: reduce) {

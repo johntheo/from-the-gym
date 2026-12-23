@@ -12,7 +12,7 @@ const DOWNLOADS: [CardFormat, string][] = [
 const SHARED: CardFormat = "9x16";
 
 /** Share (Web Share API, the Stories card) plus downloads, for one saved entry, on its page (/entries/:id, linked from each Logbook bilhete), plus "Add to my Hevy workout". */
-export function CardActions({ entryId, attachToHevy }: { entryId: string; attachToHevy?: { off: string | null } }) {
+export function CardActions({ entryId, attachToHevy }: { entryId: string; attachToHevy?: { off: string | null; added: boolean } }) {
   const url = (format: CardFormat) => `/entries/${entryId}/card/${format}`;
   const name = (format: CardFormat) => `from-the-gym-${format}.png`;
   const [file, setFile] = useState<File | null>(null);
@@ -71,7 +71,7 @@ export function CardActions({ entryId, attachToHevy }: { entryId: string; attach
       <p role="status" className={styles.status}>
         {failed ? "Couldn't fold that page. Try a download." : status}
       </p>
-      {attachToHevy && <AttachToHevy entryId={entryId} off={attachToHevy.off} />}
+      {attachToHevy && <AttachToHevy entryId={entryId} off={attachToHevy.off} added={attachToHevy.added} />}
     </div>
   );
 }

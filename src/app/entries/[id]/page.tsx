@@ -46,7 +46,7 @@ async function Entry({ params }: { params: Params }) {
       <h1>Page from {dayOf(entry.createdAt)}</h1>
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-lifter PNG route; next/image would proxy and cache it */}
       <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${entry.text}`} style={cardBox} />
-      <CardActions entryId={entry.id} attachToHevy={{ off: attachOff(entry) }} />
+      <CardActions entryId={entry.id} attachToHevy={{ off: attachOff(entry), added: !!entry.attachedAt }} />
     </>
   );
 }

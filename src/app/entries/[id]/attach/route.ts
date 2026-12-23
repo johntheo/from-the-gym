@@ -16,13 +16,13 @@ const MAX_MEDIA = 3;
 
 // The scope is chosen per app on Hevy and isn't in the token response, so a missing modify-workout shows up as a 403.
 const ERRORS: Record<number, string> = {
-  400: "Hevy didn't take it: that workout may already have 3 photos or videos.",
+  400: "Hevy turned it down. That workout may be full: 3 photos is Hevy's limit. I checked twice.",
   401: "Hevy didn't let us in. Reconnect Hevy and try again.",
   403: "Hevy didn't give From the Gym permission to add photos to your workouts. Reconnect Hevy and allow it.",
   404: "That workout isn't on Hevy anymore.",
-  409: `That workout already has ${MAX_MEDIA} photos or videos, the most Hevy allows.`,
-  413: "The image is over Hevy's 10 MB limit.",
-  415: "Hevy didn't accept the image format.",
+  409: `That workout's full. ${MAX_MEDIA} photos, Hevy's limit. I checked.`,
+  413: "The image is over Hevy's 10 MB limit. Download the square card and add it in the Hevy app.",
+  415: "Hevy didn't accept the image format. Download the square card and add it in the Hevy app.",
 };
 const fail = (status: number) =>
   Response.json({ error: ERRORS[status] ?? "Hevy didn't answer. Try again in a minute." }, { status: ERRORS[status] ? status : 502 });

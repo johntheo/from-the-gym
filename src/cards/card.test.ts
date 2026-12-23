@@ -1,10 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { ENTRY_MAX_WORDS } from "@/writer/writer";
-import { LAYOUT, cardImage, entryFontSize, splitForCircle } from "./card";
+import { LAYOUT, cardImage, dayOf, entryFontSize, splitForCircle } from "./card";
 
 // The longest entry the writer allows (45 words), with long words.
 const LONGEST = Array.from({ length: ENTRY_MAX_WORDS }, (_, i) => (i === 0 ? "234" : "everything")).join(" ");
 const pngSize = (b: Buffer) => [b.readUInt32BE(16), b.readUInt32BE(20)];
+
+describe("date on the card and the page", () => {
+  const lateNight = new Date("2026-12-23T01:30:00Z");
+  it("is the day in the lifter's time zone", () => {
+    expect(dayOf(lateNight, "America/Sao_Paulo")).toBe("December 22");
+    expect(dayOf(lateNight, "Asia/Tokyo")).toBe("December 23");
+  });
+  it("falls back to UTC without a zone or with a broken one", () => {
+    expect(dayOf(lateNight)).toBe("December 23");
+    expect(dayOf(lateNight, "Not/AZone")).toBe("December 23");
+  });
+});
 
 describe("card 1:1", () => {
   it("stays legible shrunk to 800x800: handwriting ≥ 44px even for the longest entry", () => {

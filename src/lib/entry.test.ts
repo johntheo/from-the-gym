@@ -1,0 +1,43 @@
+import { randomBytes } from "node:crypto";
+import { like } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { entries, lifters, pushSubscriptions } from "@/db/schema";
+import { lifterEntry } from "./entry";
+import { signSession } from "./session";
+
+const newLifter = async () =>
+  (
+    await db
+      .insert(lifters)
+      .values({ hevyUserId: `entrytest-${randomBytes(4).toString("hex")}`, username: "x", accessToken: "unused", refreshToken: "unused", accessTokenExpiresAt: new Date(Date.now() + 3600_000) })
+      .returning()
+  )[0].id;
+const row = { fact: "longestGap", type: "longestGap", character: "the-locker", role: "noir", text: "66 days.", source: "fallback" } as const;
+
+let zoned = "";
+let plain = "";
+beforeAll(() => vi.stubEnv("SESSION_SECRET", "session-secret-de-teste"));
+afterAll(async () => {
+  await db.delete(lifters).where(like(lifters.hevyUserId, "entrytest-%"));
+  await db.$client.end();
+});
+
+describe("lifterEntry", () => {
+  beforeAll(async () => {
+    [zoned, plain] = [await newLifter(), await newLifter()];
+    await db.insert(pushSubscriptions).values({ endpoint: `https://push.test/${randomBytes(4).toString("hex")}`, lifterId: zoned, p256dh: "k", auth: "a", timeZone: "America/Sao_Paulo" });
+  });
+
+  it("brings the time zone saved with the lifter's push subscription, else UTC", async () => {
+    const [a] = await db.insert(entries).values({ ...row, lifterId: zoned, kind: "entry" }).returning();
+    const [b] = await db.insert(entries).values({ ...row, lifterId: plain, kind: "entry" }).returning();
+    expect((await lifterEntry(signSession(zoned), a.id))?.timeZone).toBe("America/Sao_Paulo");
+    expect((await lifterEntry(signSession(plain), b.id))?.timeZone).toBe("UTC");
+  });
+
+  it("a recado (kind note) has no page: null", async () => {
+    const [note] = await db.insert(entries).values({ ...row, lifterId: plain, kind: "note" }).returning();
+    expect(await lifterEntry(signSession(plain), note.id)).toBeNull();
+  });
+});

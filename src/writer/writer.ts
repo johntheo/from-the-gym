@@ -2,11 +2,11 @@ import { CAST, type Role } from "@/cast/art";
 import type { Casting } from "@/cast/casting";
 import { db } from "@/db";
 import { entries } from "@/db/schema";
-import type { Facts } from "@/facts/facts";
+import { exerciseName, type Facts } from "@/facts/facts";
 
 // Escritor: turns one casting (fact + character + role) into an entry or a recado.
 // Rules from VOICE.md (prototype/diario-equipamento): the exact number, ≤45 words, "you", English, never the body.
-// The LLM only ever sees the one fact; if it can't get it right in 3 tries, the character's ready-made text is used.
+// The LLM only ever sees the one fact (promptFact: no workout titles or custom exercise names); if it can't get it right in 3 tries, the character's ready-made text is used.
 
 export type Kind = "entry" | "note";
 export type Llm = (prompt: { system: string; user: string }) => Promise<string>;
@@ -109,6 +109,27 @@ export function checkText(text: string, number: string, kind: Kind, fact?: unkno
   return null;
 }
 
+/**
+ * The fact as the LLM sees it: numbers, dates and standard exercise names only. Workout titles and the names of
+ * the lifter's own (custom) exercises are free text they typed, so they never leave (privacy page: "only short facts").
+ */
+export function promptFact({ fact }: Casting, f: Facts): unknown {
+  const ex = (title: string) => (f.customExercises.includes(title) ? "a custom exercise" : exerciseName(title));
+  const p = {
+    crutch: () => f.crutch && { title: ex(f.crutch.title), workouts: f.crutch.workouts, totalWorkouts: f.crutch.totalWorkouts },
+    abandoned: () => f.abandoned && { ...f.abandoned, templateId: undefined, title: ex(f.abandoned.title) },
+    swapped: () => f.swapped && { ...f.swapped, from: ex(f.swapped.from), to: ex(f.swapped.to) },
+    frozenLoad: () => f.frozenLoad && { ...f.frozenLoad, templateId: undefined, title: ex(f.frozenLoad.title) },
+    durationPerSet: () => f.durationPerSet && { minutes: f.durationPerSet.minutes, sets: f.durationPerSet.sets, secondsPerSet: f.durationPerSet.secondsPerSet },
+    title: () => f.title && { mostCommon: { count: f.title.mostCommon.count }, totalWorkouts: f.title.totalWorkouts },
+    longestGap: () => f.longestGap,
+    weekdays: () => f.weekdays,
+    muscles: () => f.muscles,
+    warmup: () => f.warmup,
+  }[fact]();
+  return JSON.parse(JSON.stringify(p)); // drops the undefined keys
+}
+
 // Hevy titles can be ~100 chars; clip at a word so the recado fits NOTE_MAX_CHARS and the entry the word limit.
 export function clip(t: string, max = 40): string {
   if (t.length <= max) return t;
@@ -128,15 +149,15 @@ export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
   const me = name(c);
   const t: Record<Casting["type"], () => [entry: string, note: string]> = {
     crutch: () => [
-      `${n} of your ${f.crutch!.totalWorkouts} workouts had me in them. ${clip(f.crutch!.title)}. You call it routine. I call it us. Don't you dare try something new.`,
+      `${n} of your ${f.crutch!.totalWorkouts} workouts had me in them. ${clip(exerciseName(f.crutch!.title))}. You call it routine. I call it us. Don't you dare try something new.`,
       `${n} workouts together. You're coming back today, right?`,
     ],
     swapped: () => [
-      `${n} sessions we had, you and me. Then you met ${clip(f.swapped!.to)}. You didn't even say goodbye. I hope you're happy. I'm not.`,
+      `${n} sessions we had, you and me. Then you met ${clip(exerciseName(f.swapped!.to))}. You didn't even say goodbye. I hope you're happy. I'm not.`,
       `${n} sessions, and you left me. I'm still here.`,
     ],
     abandoned: () => [
-      `${n} days since you last did ${clip(f.abandoned!.title)} with me. ${f.abandoned!.workouts} times you came back. Then nothing. If anyone asks, tell them I was good to you.`,
+      `${n} days since you last did ${clip(exerciseName(f.abandoned!.title))} with me. ${f.abandoned!.workouts} times you came back. Then nothing. If anyone asks, tell them I was good to you.`,
       `${n} days. Still here. Still waiting for you.`,
     ],
     longestGap: () => [
@@ -158,7 +179,7 @@ export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
       `${n} sets. Just saying hi. You never do.`,
     ],
     frozenLoad: () => [
-      `${f.frozenLoad!.weightKg} kg for ${f.frozenLoad!.reps}. ${n} sessions in a row. Same ${clip(f.frozenLoad!.title)}. I'm not saying you should add a plate. I'm just saying you could.`,
+      `${f.frozenLoad!.weightKg} kg for ${f.frozenLoad!.reps}. ${n} sessions in a row. Same ${clip(exerciseName(f.frozenLoad!.title))}. I'm not saying you should add a plate. I'm just saying you could.`,
       `${n} sessions at ${f.frozenLoad!.weightKg} kg. Are you feeling brave today?`,
     ],
     warmup: () => [
@@ -198,7 +219,7 @@ function prompt(c: Casting, f: Facts, kind: Kind, n: string, rejected?: { text: 
     `character: ${name(c)}`,
     `voice: ${VOICES[c.role]}`,
     `kind: ${kind}`,
-    `fact (${c.type}): ${JSON.stringify(f[c.fact])}`,
+    `fact (${c.type}): ${JSON.stringify(promptFact(c, f))}`,
     `The text must contain the number ${n} in digits.`,
     rejected && `Your previous attempt was rejected because ${rejected.reason}: "${rejected.text}"`,
   ];
@@ -212,7 +233,7 @@ export async function write(c: Casting, f: Facts, kind: Kind, llm: Llm | null = 
   for (let i = 0; llm && i < ATTEMPTS; i++) {
     try {
       const text = (await llm(prompt(c, f, kind, n, rejected))).trim().replace(/^"([\s\S]*)"$/, "$1");
-      const reason = checkText(text, n, kind, f[c.fact]);
+      const reason = checkText(text, n, kind, promptFact(c, f));
       if (!reason) return { casting: c, kind, text, source: "llm" };
       rejected = { text, reason };
     } catch (err) {

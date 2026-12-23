@@ -1,5 +1,5 @@
 import { Analytics } from "@vercel/analytics/next";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Reenie_Beanie, Special_Elite } from "next/font/google";
 import "./globals.css";
 
@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   openGraph: { images: [{ url: "/og.png", width: 1200, height: 630, alt: "From the Gym: Your gym keeps a diary about you." }] },
   twitter: { card: "summary_large_image", images: ["/og.png"] },
 };
+
+// Always light paper, no dark mode (globals.css sets color-scheme: light): the browser bar matches --paper.
+export const viewport: Viewport = { themeColor: "#F6F0E1" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

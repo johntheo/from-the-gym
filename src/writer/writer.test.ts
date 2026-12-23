@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { castFacts } from "@/cast/casting";
 import { db } from "@/db";
 import { entries, lifters } from "@/db/schema";
-import { extractFacts } from "@/facts/facts";
+import { exerciseName, extractFacts } from "@/facts/facts";
 import { benchBro } from "@/facts/personas/bench-bro";
 import { emptyAccount } from "@/facts/personas/empty-account";
 import { januaryGhost } from "@/facts/personas/january-ghost";
@@ -168,9 +168,36 @@ describe("escritor", () => {
     const llm = vi.fn(simulatedLlm);
     await write(crutch, facts, "entry", llm);
     const { system, user } = llm.mock.calls[0][0];
-    expect(user).toContain(JSON.stringify(facts.crutch));
+    expect(user).toContain('"title":"Bench Press"');
+    expect(user).toContain('"workouts":9');
     expect(user).not.toContain("muscles");
     expect(system).toMatch(/45 words/);
+  });
+
+  it("a LLM nunca recebe texto livre do lifter: títulos de treino e exercícios custom ficam de fora", async () => {
+    const f = structuredClone(facts);
+    f.title = { latest: "Leg day w/ Ana", mostCommon: { title: "Chest Day", count: 9 }, totalWorkouts: 9 };
+    f.durationPerSet = { workoutId: "w1", title: "Chest Day", minutes: 75, sets: 10, secondsPerSet: 450 };
+    f.crutch = { ...f.crutch!, title: "Ana's secret curl" };
+    f.customExercises = ["Ana's secret curl"];
+    for (const type of ["title", "durationPerSet", "crutch"] as const) {
+      const c = { ...crutch, fact: type, type };
+      const llm = vi.fn(simulatedLlm);
+      await write(c, f, "entry", llm);
+      const { user } = llm.mock.calls[0][0];
+      expect(user, type).not.toMatch(/Chest Day|Ana|w1/);
+    }
+  });
+
+  it("nome do exercício sem o equipamento entre parênteses, no prompt e no texto pronto", async () => {
+    expect(exerciseName("Bench Press (Barbell)")).toBe("Bench Press");
+    expect(exerciseName("Squat")).toBe("Squat");
+    expect(exerciseName("(Barbell)")).toBe("(Barbell)");
+    const llm = vi.fn(simulatedLlm);
+    await write(crutch, facts, "entry", llm);
+    expect(llm.mock.calls[0][0].user).not.toContain("(Barbell)");
+    expect(fallbackText(crutch, facts, "entry")).toContain("Bench Press.");
+    expect(fallbackText(crutch, facts, "entry")).not.toContain("(Barbell)");
   });
 
   it("regenera quando falta o número e usa o texto pronto se a LLM não acertar", async () => {

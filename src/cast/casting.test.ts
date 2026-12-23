@@ -27,7 +27,7 @@ describe.each(Object.entries(personas))("%s", (_, persona) => {
   const castings = castFacts(facts, persona.templates);
 
   it("nenhum fato fica sem personagem", () => {
-    const present = (Object.keys(facts) as (keyof Facts)[]).filter((k) => facts[k] !== null);
+    const present = (Object.keys(facts) as (keyof Facts)[]).filter((k) => k !== "customExercises" && facts[k] !== null);
     expect(new Set(castings.map((c) => c.fact))).toEqual(new Set(present));
     for (const c of castings) expect(CAST.map((x) => x.id)).toContain(c.character);
   });

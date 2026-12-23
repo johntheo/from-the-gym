@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { CAST, type CharacterId, type Role, characterSvg } from "@/cast/art";
+import { exerciseName } from "@/facts/facts";
 
 // Página do diário as an image (Satori): 1:1 for Hevy (it shrinks everything to fit 800x800), 9:16 for stories.
 // Caderno do armário (docs/SPEC.md#visual, tokens from docs/brand/ui-identity.md): a ruled paper note on the locker green,
@@ -9,7 +10,7 @@ import { CAST, type CharacterId, type Role, characterSvg } from "@/cast/art";
 
 export const FORMATS = ["1x1", "9x16"] as const;
 export type CardFormat = (typeof FORMATS)[number];
-export type CardEntry = { text: string; character: string; role: string; createdAt: Date };
+export type CardEntry = { text: string; character: string; role: string; createdAt: Date; timeZone?: string };
 
 // Tokens from docs/brand/ui-identity.md (Satori can't read CSS variables, so the values are repeated here).
 const INK = "#1D2A4A";
@@ -52,7 +53,15 @@ export function splitForCircle(text: string): { word: string; circled: boolean }
   return words.map((word, j) => ({ word, circled: j === i }));
 }
 
-const date = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+/** "December 22", in the lifter's zone (IANA). A zone the runtime doesn't know falls back to UTC instead of breaking the page. */
+export function dayOf(d: Date, timeZone = "UTC"): string {
+  const day = (zone: string) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: zone });
+  try {
+    return day(timeZone);
+  } catch {
+    return day("UTC");
+  }
+}
 
 let fonts: Promise<{ name: string; data: Buffer; weight: 400; style: "normal" }[]> | undefined;
 const loadFonts = () =>
@@ -80,7 +89,8 @@ const loadLogo = () =>
 
 export async function cardImage(entry: CardEntry, format: CardFormat, headers?: HeadersInit): Promise<ImageResponse> {
   const L = LAYOUT[format];
-  const size = entryFontSize(entry.text, format);
+  const text = exerciseName(entry.text); // pages written before the writer dropped "(Barbell)"
+  const size = entryFontSize(text, format);
   const line = Math.round(size * 1.05);
   const character = CAST.find((c) => c.id === entry.character);
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
@@ -106,7 +116,7 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
           <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={L.art} height={L.art} alt="" />
           <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{date(entry.createdAt)}</div>
+            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{dayOf(entry.createdAt, entry.timeZone)}</div>
             <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
               {(character?.name ?? entry.character).toUpperCase()}
             </div>
@@ -121,7 +131,7 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
             fontFamily: "Reenie Beanie", fontSize: size, lineHeight: `${line}px`,
           }}
         >
-          {splitForCircle(entry.text).map(({ word, circled }, i) =>
+          {splitForCircle(text).map(({ word, circled }, i) =>
             circled ? (
               <div key={i} style={{ display: "flex", position: "relative", padding: `0 ${Math.round(size * 0.12)}px` }}>
                 {word}

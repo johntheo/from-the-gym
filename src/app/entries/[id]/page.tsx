@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { dayOf } from "@/cards/card";
 import { CardActions } from "@/cards/card-actions";
 import { attachOff } from "@/lib/attach";
 import { lifterEntry } from "@/lib/entry";
@@ -14,12 +15,10 @@ type Params = Promise<{ id: string }>;
 // The signed-in lifter's entry, or null. Cached per request: the metadata and the page both ask.
 const findEntry = cache(async (id: string) => lifterEntry((await cookies()).get(SESSION_COOKIE)?.value, id));
 
-// Same UTC date as the card (src/cards/card.tsx).
-const dayOf = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const entry = await findEntry((await params).id);
-  return { title: entry ? `Page from ${dayOf(entry.createdAt)} · From the Gym` : "Not here · From the Gym" };
+  return { title: entry ? `Page from ${dayOf(entry.createdAt, entry.timeZone)} · From the Gym` : "Not here · From the Gym" };
 }
 
 // The card is a 1:1 PNG: paper-and-locker placeholder of the same shape while it renders.
@@ -31,7 +30,7 @@ async function Entry({ params }: { params: Params }) {
   if (!entry) notFound();
   return (
     <>
-      <h1>Page from {dayOf(entry.createdAt)}</h1>
+      <h1>Page from {dayOf(entry.createdAt, entry.timeZone)}</h1>
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-lifter PNG route; next/image would proxy and cache it */}
       <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${entry.text}`} style={cardBox} />
       <div className="note">

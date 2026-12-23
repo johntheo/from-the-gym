@@ -9,7 +9,7 @@ export type CastingType =
   | "swapped" | "abandoned" | "crutch" | "longestGap" | "bottomMuscle" | "weekdays"
   | "topMuscle" | "frozenLoad" | "warmup" | "durationPerSet" | "title";
 
-export type Casting = { fact: keyof Facts; type: CastingType; character: CharacterId; role: Role };
+export type Casting = { fact: Exclude<keyof Facts, "customExercises">; type: CastingType; character: CharacterId; role: Role };
 
 // Title keyword first (most specific first), then EquipmentCategory, then the generic machine.
 const BY_KEYWORD: [RegExp, CharacterId][] = [

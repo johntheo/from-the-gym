@@ -10,7 +10,7 @@ const DOWNLOADS: [CardFormat, string][] = [
 ];
 const SHARED: CardFormat = "9x16";
 
-/** Share (Web Share API, the Stories card) plus downloads, for one saved entry. Used by the Logbook and the entry page. */
+/** Share (Web Share API, the Stories card) plus downloads, for one saved entry, on its page (/entries/:id, linked from each Logbook bilhete). */
 export function CardActions({ entryId }: { entryId: string }) {
   const url = (format: CardFormat) => `/entries/${entryId}/card/${format}`;
   const name = (format: CardFormat) => `from-the-gym-${format}.png`;

@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { CAST, characterSvg, type CharacterId, type Role } from "@/cast/art";
 import { FEW_WORKOUTS } from "@/cast/casting";
 
-type Slip = { character: string; role: string; text: string };
+type Slip = { id?: string; character: string; role: string; text: string };
 
 export const nameOf = (id: string) => CAST.find((c) => c.id === id)?.name ?? id;
 
@@ -18,15 +19,27 @@ function Circled({ text }: { text: string }) {
   );
 }
 
-/** One bilhete: the character's doodle (our own rough.js SVG, no user input), who wrote it, and the entry. */
-function Bilhete({ character, role, text }: Slip) {
-  return (
-    <li className="slip">
+/** One bilhete: the character's doodle (our own rough.js SVG, no user input), who wrote it, and the entry.
+ * A saved entry (with id) links to its page, where the card is downloaded and shared. */
+function Bilhete({ id, character, role, text }: Slip) {
+  const body = (
+    <>
       <span aria-hidden dangerouslySetInnerHTML={{ __html: characterSvg(character as CharacterId, role as Role) }} />
       <p className="who">{nameOf(character)}</p>
       <p className="text">
         <Circled text={text} />
       </p>
+    </>
+  );
+  return (
+    <li className="slip">
+      {id ? (
+        <Link className="slip-link" href={`/entries/${id}`}>
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
     </li>
   );
 }
@@ -64,7 +77,7 @@ export function Logbook({ entries, workoutCount }: { entries: Slip[]; workoutCou
       <h2 id="logbook">{entries.length ? "Your gym kept notes on you." : "Your gym is still taking notes."}</h2>
       <ul className="slips">
         {entries.map((e, i) => (
-          <Bilhete key={i} {...e} />
+          <Bilhete key={e.id ?? i} {...e} />
         ))}
       </ul>
       {workoutCount <= FEW_WORKOUTS && <p className="after">The more you train, the more they&rsquo;ll talk.</p>}

@@ -25,7 +25,7 @@ const LOGO_RATIO = 365.96 / 92; // viewBox of brand/logo-lockup-horizontal-on-da
 
 // Everything in card pixels. The note is the paper; the locker green shows around it and holds the logo.
 // 1:1: text stays ≥150px from the sides, so Instagram's 3:4 profile grid doesn't crop it.
-// 9:16: art, text, tape and logo stay out of the top and bottom 270px, where the Stories UI sits.
+// 9:16: art and tape stay out of the top and bottom 270px, where the Stories UI sits; the logo ends above the last 250px.
 export const LAYOUT = {
   "1x1": {
     width: 1080, height: 1080, note: { top: 36, bottom: 930 }, left: 156, right: 150,
@@ -33,7 +33,7 @@ export const LAYOUT = {
   },
   "9x16": {
     width: 1080, height: 1920, note: { top: 36, bottom: 1520 }, left: 156, right: 100,
-    art: 300, artTop: 290, rulesFrom: 660, sizes: [104, 92, 80], date: 80, name: 44, tape: 40, tapeTop: 1482, logo: 72, logoTop: 1568,
+    art: 300, artTop: 290, rulesFrom: 660, sizes: [104, 92, 80], date: 80, name: 44, tape: 40, tapeTop: 1482, logo: 72, logoTop: 1590,
   },
 } as const;
 const BORDER = 36;

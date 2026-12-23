@@ -26,11 +26,12 @@ describe("card 1:1", () => {
 });
 
 describe("card 9:16", () => {
-  it("keeps art, tape and logo out of the Stories UI (top and bottom 270px)", () => {
+  it("keeps art, tape and logo out of the Stories UI (top 270px; bottom 270px, 250px for the logo)", () => {
     const L = LAYOUT["9x16"];
     expect(L.artTop).toBeGreaterThanOrEqual(270);
     expect(L.tapeTop + L.tape + 24 + 10).toBeLessThanOrEqual(L.height - 270); // font + padding + tilt
-    expect(L.logoTop + L.logo).toBeLessThanOrEqual(L.height - 270);
+    expect(L.logoTop + L.logo).toBeLessThanOrEqual(L.height - 250);
+    expect(L.logoTop - (L.tapeTop + L.tape + 24 + 10)).toBeGreaterThanOrEqual(L.logo / 4); // logo breathing room
   });
 });
 

@@ -48,6 +48,8 @@ async function stopTexts() {
   window.dispatchEvent(new Event(CHANGED));
 }
 
+const STOPPED = "Texts stopped. Your notes still land here.";
+
 const MESSAGES: Record<Push, string> = {
   loading: "",
   off: "",
@@ -96,6 +98,7 @@ export function RecadoButtons() {
     setStatus("");
     try {
       await stopTexts();
+      setStatus(STOPPED);
     } catch {
       setStatus("Your gym didn't hear you. Try again.");
     } finally {
@@ -131,11 +134,6 @@ export function RecadoButtons() {
           </button>
         </>
       )}
-      {push === "on" && (
-        <button type="button" className="plain" onClick={stop} disabled={busy}>
-          Stop the texts
-        </button>
-      )}
       <span className="try">
         <button type="button" className="plain" onClick={sendNow} disabled={busy}>
           Get a note now
@@ -145,6 +143,12 @@ export function RecadoButtons() {
       <p className="muted" role="status">
         {status || MESSAGES[push]}
       </p>
+      {/* Discreet on purpose: turning texts off shouldn't be the loudest thing in the section. */}
+      {push === "on" && (
+        <button type="button" className="link" onClick={stop} disabled={busy}>
+          Stop the texts
+        </button>
+      )}
     </div>
   );
 }
@@ -152,15 +156,17 @@ export function RecadoButtons() {
 /** "Stop the texts" in "Your data", only when this browser gets texts. */
 export function StopTextsItem() {
   const [push] = usePush();
-  const [error, setError] = useState(false);
-  if (push !== "on") return null;
+  const [result, setResult] = useState<"" | "stopped" | "error">("");
+  if (push !== "on" && result !== "stopped") return null;
   return (
     <li>
-      <button type="button" className="plain" onClick={() => stopTexts().then(() => setError(false), () => setError(true))}>
-        Stop the texts
-      </button>
+      {result !== "stopped" && (
+        <button type="button" className="plain" onClick={() => stopTexts().then(() => setResult("stopped"), () => setResult("error"))}>
+          Stop the texts
+        </button>
+      )}
       <p className="muted" role="status">
-        {error ? "Your gym didn't hear you. Try again." : "Your gym stops texting this browser. Your notes stay here."}
+        {{ "": "Your gym stops texting this browser. Your notes stay here.", stopped: STOPPED, error: "Your gym didn't hear you. Try again." }[result]}
       </p>
     </li>
   );

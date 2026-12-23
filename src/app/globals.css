@@ -167,6 +167,16 @@ details summary { cursor: pointer; }
 .recado-actions p:empty { display: none; }
 .recado-actions .tape { border: 0; cursor: pointer; }
 .recado-actions .try { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* Quiet action: muted, underlined text, still a 44px target. */
+button.link {
+  font: var(--text-xs) var(--font-type);
+  color: var(--ink-muted);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
 /* Secondary action: ink outline on paper. */
 button.plain {
   font: var(--text-sm) var(--font-type);

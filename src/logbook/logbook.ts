@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, sql } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { castFacts, FEW_WORKOUTS, logbook } from "@/cast/casting";
 import { db } from "@/db";
 import { entries, workouts } from "@/db/schema";
@@ -28,23 +28,29 @@ export const FEED_DAYS = 30;
 /**
  * The lifter's diary by day (src/lib/days.ts): the newest `days` days that have notes, all of each.
  * Days with notes, not calendar days: a lifter whose last workouts are months old still sees them. `more`: older days exist.
+ * A note's day is its noteAt (workout start for a page, else when it was left) in `timeZone` (lifterZone), the zone its
+ * time shows in: the stored entries.day can be another zone's (QA 57).
  */
-export async function diaryFeed(lifterId: string, days = FEED_DAYS) {
+export async function diaryFeed(lifterId: string, timeZone: string, days = FEED_DAYS) {
   const mine = eq(entries.lifterId, lifterId);
-  const shown = await db.selectDistinct({ day: entries.day }).from(entries).where(mine).orderBy(desc(entries.day)).limit(days + 1);
+  const workout = and(eq(workouts.lifterId, entries.lifterId), eq(workouts.id, entries.workoutId));
+  const at = sql`case when ${entries.kind} = 'note' then ${entries.createdAt} else coalesce(${workouts.startTime}, ${entries.createdAt}) end`;
+  const day = sql<string>`to_char(${at} at time zone ${timeZone}, 'YYYY-MM-DD')`;
+  // "1": the selected day; repeating `day` here would bind new params, which DISTINCT rejects.
+  const shown = await db.selectDistinct({ day }).from(entries).leftJoin(workouts, workout).where(mine).orderBy(sql`1 desc`).limit(days + 1);
   if (!shown.length) return { days: [], more: false };
   const from = shown.slice(0, days).at(-1)!.day;
   const rows = await db
     .select({
       id: entries.id, kind: entries.kind, character: entries.character, role: entries.role, text: entries.text,
-      createdAt: entries.createdAt, day: entries.day, readAt: entries.readAt,
+      createdAt: entries.createdAt, day, readAt: entries.readAt,
       workoutId: entries.workoutId, attachedAt: entries.attachedAt, attachPendingMedia: entries.attachPendingMedia,
       // Shown to the lifter only, never sent to the LLM.
       title: sql<string | null>`${workouts.data}->>'title'`, startTime: workouts.startTime,
     })
     .from(entries)
-    .leftJoin(workouts, and(eq(workouts.lifterId, entries.lifterId), eq(workouts.id, entries.workoutId)))
-    .where(and(mine, gte(entries.day, from)));
+    .leftJoin(workouts, workout)
+    .where(and(mine, sql`${day} >= ${from}`));
   return { days: byDay(rows), more: shown.length > days };
 }
 

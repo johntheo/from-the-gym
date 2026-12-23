@@ -132,7 +132,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   }
   const shownDays = Math.min(Math.max(Number(params.days) || FEED_DAYS, FEED_DAYS), 10 * FEED_DAYS);
   const [feed, plan, workouts] = await Promise.all([
-    diaryFeed(lifter.id, shownDays),
+    diaryFeed(lifter.id, timeZone, shownDays),
     firstRun || justReady ? firstDiaryPlan(lifter.id, timeZone, now) : null,
     workoutCount(lifter.id),
   ]);

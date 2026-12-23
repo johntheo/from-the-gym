@@ -56,8 +56,13 @@ let lifterId: string;
 // A workout with no exercises: no facts, so the Logbook keeps the bilhetes the test wrote.
 const bare = { id: "w1", title: "", start_time: "2026-11-01T12:00:00Z", end_time: "2026-11-01T13:00:00Z", exercises: [] };
 const main = (html: string) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+// The feed buckets a note by its time (UTC here), not its stored day: a note given a day is left on it, at this time of day.
 const entry = (fields: Partial<typeof entries.$inferInsert> = {}) =>
-  db.insert(entries).values({ lifterId, kind: "entry", fact: "f", type: "t", character: "the-barbell", role: "noir", text: "100 kg for 5.", source: "fallback", ...fields });
+  db.insert(entries).values({
+    lifterId, kind: "entry", fact: "f", type: "t", character: "the-barbell", role: "noir", text: "100 kg for 5.", source: "fallback",
+    ...(fields.day && { createdAt: new Date(Date.parse(fields.day) + (Date.now() % 86_400_000)) }),
+    ...fields,
+  });
 
 beforeEach(async () => {
   vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));

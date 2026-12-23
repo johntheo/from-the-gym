@@ -51,7 +51,7 @@ export function keyNumber({ type }: Casting, f: Facts): string {
 // Appearance, weight and body composition are off limits: the joke is about training behaviour.
 const BODY = /\b(body|bodies|fat|belly|gut|skinny|thin|physique|bmi|chubby|overweight|ripped|shredded|jacked|calories|appearance|waist|spine|skin|(lose|losing|lost|gain|gaining|gained) weight)\b/i;
 // Hevy has no gender (#21): the lifter is always "you".
-const GENDERED = /\b(he|she|him|his|her|hers|himself|herself|m[ae]n|wom[ae]n|gentlem[ae]n|guys?|girls?|boys?|lady|ladies|dames?|dudes?|bros?|sirs?|madams?|ma'am)\b/i;
+const GENDERED = /\b(he|she|him|his|her|hers|himself|herself|m[ae]n|wom[ae]n|gentlem[ae]n|guys?|girls?|boys?|lady|ladies|dames?|dudes?|bros?|sirs?|madams?|ma'am|gals?|kings?|queens?|fellas?|fellows?|lads?|lass(es|ie)?|misters?|mrs?|ms|bruh|bruv|brah|dolls?|dollface|broski|brosef|sis|sisters?|brothers?|babes?|dads?|moms?)\b/i;
 const numbers = (s: string) => (s.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).map(Number);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -82,7 +82,8 @@ export function checkText(text: string, number: string, kind: Kind, fact?: unkno
     const months = new Set([...json.matchAll(/\d{4}-(\d{2})-\d{2}/g)].map((m) => MONTHS[Number(m[1]) - 1]));
     const calendar = [...text.matchAll(CALENDAR)].map((m) => m[1]).filter((w) => !json.includes(w) && !months.has(w));
     if (calendar.length) return `it names days or months that are not in the fact (${calendar.join(", ")})`;
-    const scenery = [...text.matchAll(SCENERY)].map((m) => m[0]).filter((w) => !json.toLowerCase().includes(w.toLowerCase()));
+    const factWords = new Set(json.toLowerCase().match(/[a-z]+/g));
+    const scenery = [...text.matchAll(SCENERY)].map((m) => m[0]).filter((w) => !factWords.has(w.toLowerCase()));
     if (scenery.length) return `it invents a time of day or weather (${scenery.join(", ")}) that is not in the fact`;
   }
   if (kind === "entry" && text.trim().split(/\s+/).length > ENTRY_MAX_WORDS) return `it must be at most ${ENTRY_MAX_WORDS} words`;
@@ -93,7 +94,17 @@ export function checkText(text: string, number: string, kind: Kind, fact?: unkno
 }
 
 // Hevy titles can be ~100 chars; clip at a word so the recado fits NOTE_MAX_CHARS and the entry the word limit.
-const clip = (t: string, max = 40) => (t.length <= max ? t : `${t.slice(0, max).replace(/\s+\S*$/, "")}…`);
+export function clip(t: string, max = 40): string {
+  if (t.length <= max) return t;
+  let head = "";
+  // Whole graphemes only, so an emoji is never split into a lone surrogate.
+  for (const { segment } of new Intl.Segmenter().segment(t)) {
+    if (head.length + segment.length > max) break;
+    head += segment;
+  }
+  // The cut fell on a space: the last word is whole, keep it.
+  return `${/\s/.test(t[head.length]) ? head.trimEnd() : head.replace(/\s+\S*$/, "")}…`;
+}
 
 /** The character's ready-made text, used when the LLM fails or there's no key. */
 export function fallbackText(c: Casting, f: Facts, kind: Kind): string {

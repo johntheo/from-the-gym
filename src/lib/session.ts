@@ -1,12 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { env } from "./env";
 
 export const SESSION_COOKIE = "ftg_session";
 export const STATE_COOKIE = "ftg_oauth_state";
 
 function hmac(value: string) {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) throw new Error("SESSION_SECRET vazio");
-  return createHmac("sha256", secret).update(value).digest("base64url");
+  return createHmac("sha256", env("SESSION_SECRET")).update(value).digest("base64url");
 }
 
 // Cookie de sessão: "<lifterId>.<hmac>". Sem tabela de sessões; disconnect apaga o lifter e o cookie perde o valor.

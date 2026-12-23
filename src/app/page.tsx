@@ -2,10 +2,11 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { after } from "next/server";
 import { Suspense } from "react";
-import { getLifter, markSeen } from "@/lib/hevy-oauth";
+import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { ensureLogbook, recados } from "@/logbook/logbook";
+import { Erased } from "./erased";
 import { LockerNote, Logbook, nameOf } from "./logbook-view";
 
 const ERRORS: Record<string, string> = {
@@ -49,19 +50,36 @@ async function Connection({ searchParams }: { searchParams: Params }) {
       </>
     );
   }
-  const sync = () => syncLifter(lifter.id).catch((err) => console.error("sync falhou", err));
+  const sync = () =>
+    syncLifter(lifter.id).then(
+      () => null,
+      (err: unknown) => (console.error("sync falhou", err), err),
+    );
   // Right after connecting the Logbook needs the history, so the first sync blocks (under Suspense);
   // after that only events are fetched, after responding.
   // shortcut: duas abas abertas ao mesmo tempo fazem o trabalho em dobro (idempotente); trocar por fila se pesar no rate limit.
+  let syncError: unknown = null;
   if (lifter.syncedAt) after(sync);
-  else await sync();
+  else syncError = await sync();
+  const tokenFailed = !!lifter.tokenFailedAt || syncError instanceof TokenRejected;
   after(() => markSeen(lifter.id).catch((err) => console.error("markSeen falhou", err)));
   const [logbook, inbox] = await Promise.all([ensureLogbook(lifter.id), recados(lifter.id)]);
 
   return (
     <>
-      {params.erased && <p role="status">Your data was erased. Hevy is still connected.</p>}
-      <Logbook {...logbook} />
+      {tokenFailed ? (
+        <>
+          <LockerNote alert role="ex" text="Hevy stopped letting us in. Reconnect, or everything here is deleted within 7 days." />
+          <p>
+            <a className="tape" href="/oauth/connect">Reconnect Hevy</a>
+          </p>
+        </>
+      ) : (
+        syncError && <LockerNote alert role="ex" text="I couldn't read your Hevy. Not you, them. Try again in a minute." />
+      )}
+      {params.erased && <Erased />}
+      {/* Without the history, "0 workouts" would be a lie: the notes above say why. */}
+      {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} />}
       {!logbook.workoutCount && (
         <p>
           Meanwhile, <Link href="/example">read an example diary</Link>.

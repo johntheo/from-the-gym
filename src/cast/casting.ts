@@ -62,6 +62,10 @@ export function castFacts(facts: Facts, templates: HevyExerciseTemplate[]): Cast
   return castings.filter((c): c is Casting => !!c);
 }
 
+// Logbook: the first card after connecting. 0 workouts → no bilhetes; 1–3 → at most 2; more → 3.
+// Lives here, not in src/logbook (which touches the db), because the client error page renders logbook-view.
+export const FEW_WORKOUTS = 3;
+
 /** Logbook: the first 3 castings (in castFacts priority order) with 3 different characters and types. */
 export function logbook(castings: Casting[]): Casting[] {
   const picked: Casting[] = [];

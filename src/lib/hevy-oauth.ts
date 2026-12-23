@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { lifters } from "@/db/schema";
 import { decrypt, encrypt } from "./crypto";
+import { env } from "./env";
 
 // Endpoints do guia OAuth em developers.hevy.com/docs (a Hevy não tem endpoint de revogação).
 export const HEVY_AUTHORIZE_URL = "https://hevy.com/oauth/authorize";
@@ -18,22 +19,22 @@ type TokenResponse = {
 
 export function authorizeUrl(state: string): string {
   const url = new URL(HEVY_AUTHORIZE_URL);
-  url.searchParams.set("client_id", process.env.HEVY_CLIENT_ID ?? "");
-  url.searchParams.set("redirect_uri", process.env.HEVY_REDIRECT_URI ?? "");
+  url.searchParams.set("client_id", env("HEVY_CLIENT_ID"));
+  url.searchParams.set("redirect_uri", env("HEVY_REDIRECT_URI"));
   url.searchParams.set("state", state);
   return url.toString();
 }
 
 /** A Hevy recusou o token (4xx, menos 429): não adianta tentar de novo; o lifter precisa reconectar. */
-class TokenRejected extends Error {}
+export class TokenRejected extends Error {}
 
 async function postToken(params: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch(HEVY_TOKEN_URL, {
     method: "POST",
     body: new URLSearchParams({
       ...params,
-      client_id: process.env.HEVY_CLIENT_ID ?? "",
-      client_secret: process.env.HEVY_CLIENT_SECRET ?? "",
+      client_id: env("HEVY_CLIENT_ID"),
+      client_secret: env("HEVY_CLIENT_SECRET"),
     }),
   });
   // Não inclui o corpo da resposta no erro: pode ecoar tokens ou o secret em logs.
@@ -74,15 +75,18 @@ export async function getAccessToken(lifterId: string): Promise<string> {
   try {
     return await refreshIfNeeded(lifterId);
   } catch (err) {
-    // Fora da transação (que já fez rollback). Guarda só a primeira falha: a retenção apaga 7 dias depois dela.
-    if (err instanceof TokenRejected) {
-      await db
-        .update(lifters)
-        .set({ tokenFailedAt: new Date() })
-        .where(and(eq(lifters.id, lifterId), isNull(lifters.tokenFailedAt)));
-    }
+    // Fora da transação (que já fez rollback).
+    if (err instanceof TokenRejected) await markTokenFailed(lifterId);
     throw err;
   }
+}
+
+/** A Hevy recusou o token do lifter. Guarda só a primeira falha: a retenção apaga 7 dias depois dela. */
+export async function markTokenFailed(lifterId: string): Promise<void> {
+  await db
+    .update(lifters)
+    .set({ tokenFailedAt: new Date() })
+    .where(and(eq(lifters.id, lifterId), isNull(lifters.tokenFailedAt)));
 }
 
 async function refreshIfNeeded(lifterId: string): Promise<string> {
@@ -109,7 +113,7 @@ export async function markSeen(lifterId: string): Promise<void> {
 
 export async function getLifter(lifterId: string) {
   const [l] = await db
-    .select({ id: lifters.id, username: lifters.username, syncedAt: lifters.syncedAt })
+    .select({ id: lifters.id, username: lifters.username, syncedAt: lifters.syncedAt, tokenFailedAt: lifters.tokenFailedAt })
     .from(lifters)
     .where(eq(lifters.id, lifterId));
   return l ?? null;

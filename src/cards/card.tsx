@@ -56,10 +56,8 @@ const wordEm = (word: string) => [...word].reduce((em, ch) => em + (ADVANCE[ch.c
 const lineHeight = (size: number) => Math.round(size * 1.05);
 const gap = (size: number) => Math.round(size * 0.26);
 
-/** Where the handwriting ends (card px) at this size: greedy wrap, like Satori's flex-wrap, with the font's real letter widths. */
-export function textBottom(text: string, size: number, format: CardFormat): number {
-  const L = LAYOUT[format];
-  const width = L.width - L.left - L.right;
+/** Lines the text takes at this size in `width` px: greedy wrap, like Satori's flex-wrap, with the font's real letter widths. */
+function lineCount(text: string, size: number, width: number): number {
   let lines = 1;
   let x = 0;
   splitForCircle(text).forEach(({ word, circled }) => {
@@ -73,8 +71,32 @@ export function textBottom(text: string, size: number, format: CardFormat): numb
       x = w;
     } else x += (x ? gap(size) : 0) + w;
   });
+  return lines;
+}
+
+/** Where the handwriting ends (card px) on a diary page at this size. */
+export function textBottom(text: string, size: number, format: CardFormat): number {
+  const L = LAYOUT[format];
   const line = lineHeight(size);
-  return L.rulesFrom - Math.round(line * 0.72) + lines * line;
+  return L.rulesFrom - Math.round(line * 0.72) + lineCount(text, size, L.width - L.left - L.right) * line;
+}
+
+// A recado's slip (docs/design/diary/cards.html): narrower than the page, as tall as its text (at least NOTE_MIN_LINES),
+// centered in `room`. 9:16: the room keeps the slip, its tape and stamp out of the top 250 px (Stories UI).
+export const NOTE = {
+  left: 120, width: 840, pad: 70, art: 150, head: 150 + 24, bottom: 56, maxSize: 88, minLines: 3,
+  room: { "1x1": { top: 70, bottom: 870 }, "9x16": { top: 290, bottom: 1370 } },
+} as const;
+
+/** The recado's handwriting size and lines: the biggest size whose slip fits its room. */
+export function noteLayout(text: string, format: CardFormat) {
+  const { top, bottom } = NOTE.room[format];
+  const width = NOTE.width - 2 * NOTE.pad;
+  for (let size: number = NOTE.maxSize; ; size -= 2) {
+    const lines = Math.max(NOTE.minLines, lineCount(text, size, width));
+    const height = NOTE.pad + NOTE.head + lines * lineHeight(size) + NOTE.bottom;
+    if (height <= bottom - top || size <= 24) return { size, lines, height, top: Math.round(top + (bottom - top - height) / 2) };
+  }
 }
 
 // Reenie Beanie never under 28 px (ui-identity.md) once the card is seen 390 px wide: 28 × 1080 / 390.
@@ -97,6 +119,28 @@ export function splitForCircle(text: string): { word: string; circled: boolean }
   return words.map((word, j) => ({ word, circled: j === i }));
 }
 
+
+/** The words as Satori flex items, the first number circled in red. */
+function handwriting(text: string, size: number, width: number) {
+  const line = lineHeight(size);
+  return splitForCircle(text).map(({ word, circled }, i) =>
+    circled ? (
+      <div key={i} style={{ display: "flex", position: "relative", padding: `0 ${Math.round(size * 0.12)}px` }}>
+        {word}
+        <div
+          style={{
+            position: "absolute", left: -Math.round(size * 0.12), right: -Math.round(size * 0.12),
+            top: Math.round(line * 0.12), bottom: -Math.round(line * 0.02),
+            border: `${Math.max(4, Math.round(size / 16))}px solid ${RED}`, borderRadius: "50%", transform: "rotate(-4deg)",
+          }}
+        />
+      </div>
+    ) : (
+      // A word longer than the line (a URL, "aaaaaaa…") breaks instead of running off the paper.
+      <div key={i} style={{ display: "flex", maxWidth: width, wordBreak: "break-all" }}>{word}</div>
+    ),
+  );
+}
 
 let fonts: Promise<{ name: string; data: Buffer; weight: 400; style: "normal" }[]> | undefined;
 const loadFonts = () =>
@@ -122,7 +166,98 @@ const loadLogo = () =>
     },
   ));
 
+/** The tape with the card's line, and the logo under it: the same on both kinds. */
+async function footer(format: CardFormat, line: string) {
+  const L = LAYOUT[format];
+  return (
+    <>
+      <div style={{ position: "absolute", left: 0, width: L.width, top: L.tapeTop, display: "flex", justifyContent: "center" }}>
+        <div
+          style={{
+            display: "flex", background: TAPE, color: INK, padding: "12px 32px", transform: "rotate(-1.5deg)",
+            fontFamily: "Special Elite", fontSize: L.tape, borderRadius: 2, boxShadow: SHADOW_NOTE,
+          }}
+        >
+          {line}
+        </div>
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
+      <img
+        src={await loadLogo()}
+        width={Math.round(L.logo * LOGO_RATIO)}
+        height={L.logo}
+        alt=""
+        style={{ position: "absolute", top: L.logoTop, left: Math.round((L.width - L.logo * LOGO_RATIO) / 2) }}
+      />
+    </>
+  );
+}
+
+/** A recado: a slip taped to the locker door with a red NOTE stamp, as tall as its text (docs/design/diary/cards.html). */
+async function noteImage(entry: CardEntry, format: CardFormat, headers?: HeadersInit): Promise<ImageResponse> {
+  const L = LAYOUT[format];
+  const text = exerciseName(entry.text);
+  const { size, lines, height, top } = noteLayout(text, format);
+  const line = lineHeight(size);
+  const width = NOTE.width - 2 * NOTE.pad;
+  const rulesTop = NOTE.pad + NOTE.head;
+  const character = CAST.find((c) => c.id === entry.character);
+  const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
+  // "LEFT DEC 23": the day it was left, in the lifter's zone.
+  const left = entry.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: entry.timeZone ?? "UTC" }).toUpperCase();
+
+  return new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: LOCKER, color: INK }}>
+        <div
+          style={{
+            position: "absolute", left: NOTE.left, top, width: NOTE.width, height, display: "flex",
+            background: PAPER, borderRadius: 4, boxShadow: SHADOW_NOTE, transform: "rotate(-1deg)",
+          }}
+        >
+          {Array.from({ length: lines }, (_, i) => (
+            <div key={i} style={{ position: "absolute", left: 0, right: 0, top: rulesTop + (i + 1) * line - 2, height: 2, background: RULE }} />
+          ))}
+          {/* Two pieces of tape over the slip's top corners: a note left for you, not a diary page (no red margin). */}
+          <div style={{ position: "absolute", left: -34, top: -26, width: 170, height: 54, background: TAPE, transform: "rotate(-9deg)" }} />
+          <div style={{ position: "absolute", right: -34, top: -26, width: 170, height: 54, background: TAPE, transform: "rotate(7deg)" }} />
+          {/* The red rubber stamp: the kind of paper, said once. */}
+          <div
+            style={{
+              position: "absolute", right: 64, top: 58, display: "flex", flexDirection: "column", alignItems: "center",
+              border: `5px solid ${RED}`, borderRadius: 6, color: RED, padding: "8px 22px 6px", transform: "rotate(8deg)", fontFamily: "Special Elite",
+            }}
+          >
+            <div style={{ fontSize: 52, lineHeight: 1, letterSpacing: "0.28em", marginRight: "-0.28em" }}>NOTE</div>
+            <div style={{ fontSize: 22, letterSpacing: "0.14em", marginTop: 4 }}>{`LEFT ${left}`}</div>
+          </div>
+          <div style={{ position: "absolute", left: NOTE.pad, top: NOTE.pad, display: "flex", alignItems: "center", gap: 26 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
+            <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={NOTE.art} height={NOTE.art} alt="" />
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <div style={{ fontFamily: "Special Elite", fontSize: 38, letterSpacing: "0.08em", color: INK_MUTED }}>{(character?.name ?? entry.character).toUpperCase()}</div>
+              <div style={{ fontFamily: "Special Elite", fontSize: 26, marginTop: 6, color: INK_MUTED }}>Left in your locker</div>
+            </div>
+          </div>
+          {/* Line height = rule gap, each baseline on its rule. */}
+          <div
+            style={{
+              position: "absolute", left: NOTE.pad, width, top: rulesTop + Math.round(line * 0.28) - 2,
+              display: "flex", flexWrap: "wrap", columnGap: gap(size), fontFamily: "Reenie Beanie", fontSize: size, lineHeight: `${line}px`,
+            }}
+          >
+            {handwriting(text, size, width)}
+          </div>
+        </div>
+        {await footer(format, NOTE_TAPE_TEXT)}
+      </div>
+    ),
+    { width: L.width, height: L.height, fonts: await loadFonts(), headers },
+  );
+}
+
 export async function cardImage(entry: CardEntry, format: CardFormat, headers?: HeadersInit): Promise<ImageResponse> {
+  if (entry.kind === "note") return noteImage(entry, format, headers);
   const L = LAYOUT[format];
   const text = exerciseName(entry.text); // pages written before the writer dropped "(Barbell)"
   const size = entryFontSize(text, format);
@@ -131,9 +266,6 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
   const rules = Array.from({ length: Math.floor((L.note.bottom - L.rulesFrom) / line) + 1 }, (_, i) => L.rulesFrom + i * line);
   const textWidth = L.width - L.left - L.right;
-  const note = entry.kind === "note";
-  // "LEFT DEC 23": the day it was left, in the lifter's zone.
-  const left = entry.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: entry.timeZone ?? "UTC" }).toUpperCase();
 
   return new ImageResponse(
     (
@@ -147,38 +279,16 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
           {rules.map((y) => (
             <div key={y} style={{ position: "absolute", left: 0, right: 0, top: y - L.note.top, height: 2, background: RULE }} />
           ))}
-          {!note && <div style={{ position: "absolute", left: L.left - BORDER - 24, top: 0, bottom: 0, width: 2, background: RED }} />}
+          <div style={{ position: "absolute", left: L.left - BORDER - 24, top: 0, bottom: 0, width: 2, background: RED }} />
         </div>
-        {/* A note is taped to the locker door, a corner each side; a diary page has the red margin instead. */}
-        {note &&
-          [
-            { left: BORDER - 30, rotate: -9 },
-            { left: L.width - BORDER - 140, rotate: 7 },
-          ].map(({ left: x, rotate }) => (
-            <div key={x} style={{ position: "absolute", left: x, top: L.note.top - 14, width: 170, height: 54, background: TAPE, transform: `rotate(${rotate}deg)` }} />
-          ))}
-        {/* The red rubber stamp: the kind of paper, said once. */}
-        {note && (
-          <div
-            style={{
-              position: "absolute", right: BORDER + 40, top: L.note.top + 40, display: "flex", flexDirection: "column", alignItems: "center",
-              border: `5px solid ${RED}`, borderRadius: 6, color: RED, padding: "8px 22px 6px", transform: "rotate(8deg)", fontFamily: "Special Elite",
-            }}
-          >
-            <div style={{ fontSize: 52, lineHeight: 1, letterSpacing: "0.28em", marginRight: "-0.28em" }}>NOTE</div>
-            <div style={{ fontSize: 22, letterSpacing: "0.14em", marginTop: 4 }}>{`LEFT ${left}`}</div>
-          </div>
-        )}
-
         <div style={{ position: "absolute", left: L.left, width: textWidth, top: L.artTop, display: "flex", alignItems: "center", gap: 32 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
           <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={L.art} height={L.art} alt="" />
           <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-            {!note && <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{dayOf(entry.createdAt, entry.timeZone)}</div>}
-            <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: note ? 0 : 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
+            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{dayOf(entry.createdAt, entry.timeZone)}</div>
+            <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
               {(character?.name ?? entry.character).toUpperCase()}
             </div>
-            {note && <div style={{ fontFamily: "Special Elite", fontSize: Math.round(L.name * 0.7), marginTop: 8, color: INK_MUTED }}>Left in your locker</div>}
           </div>
         </div>
 
@@ -190,44 +300,10 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
             fontFamily: "Reenie Beanie", fontSize: size, lineHeight: `${line}px`,
           }}
         >
-          {splitForCircle(text).map(({ word, circled }, i) =>
-            circled ? (
-              <div key={i} style={{ display: "flex", position: "relative", padding: `0 ${Math.round(size * 0.12)}px` }}>
-                {word}
-                <div
-                  style={{
-                    position: "absolute", left: -Math.round(size * 0.12), right: -Math.round(size * 0.12),
-                    top: Math.round(line * 0.12), bottom: -Math.round(line * 0.02),
-                    border: `${Math.max(4, Math.round(size / 16))}px solid ${RED}`, borderRadius: "50%", transform: "rotate(-4deg)",
-                  }}
-                />
-              </div>
-            ) : (
-              // A word longer than the line (a URL, "aaaaaaa…") breaks instead of running off the paper.
-              <div key={i} style={{ display: "flex", maxWidth: textWidth, wordBreak: "break-all" }}>{word}</div>
-            ),
-          )}
+          {handwriting(text, size, textWidth)}
         </div>
 
-        <div style={{ position: "absolute", left: 0, right: 0, top: L.tapeTop, display: "flex", justifyContent: "center" }}>
-          <div
-            style={{
-              display: "flex", background: TAPE, color: INK, padding: "12px 32px", transform: "rotate(-1.5deg)",
-              fontFamily: "Special Elite", fontSize: L.tape, borderRadius: 2, boxShadow: SHADOW_NOTE,
-            }}
-          >
-            {note ? NOTE_TAPE_TEXT : TAPE_TEXT}
-          </div>
-        </div>
-
-        {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
-        <img
-          src={await loadLogo()}
-          width={Math.round(L.logo * LOGO_RATIO)}
-          height={L.logo}
-          alt=""
-          style={{ position: "absolute", top: L.logoTop, left: Math.round((L.width - L.logo * LOGO_RATIO) / 2) }}
-        />
+        {await footer(format, TAPE_TEXT)}
       </div>
     ),
     { width: L.width, height: L.height, fonts: await loadFonts(), headers },

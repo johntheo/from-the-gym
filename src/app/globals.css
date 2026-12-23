@@ -103,7 +103,8 @@ a.tape:hover { transform: rotate(-1deg); }
   color: var(--paper);
 }
 /* The lockup shrinks before the menu button leaves the screen (QA 42). */
-.appbar .brand { min-width: 0; flex: 0 1 auto; }
+.appbar .brand { min-width: var(--tap); flex: 0 1 auto; } /* at 160 px it still keeps a 44 px target */
+@media (max-width: 239px) { .appbar { padding-left: max(var(--space-2), env(safe-area-inset-left)); } }
 .appbar .brand img { display: block; width: 158px; max-width: 100%; height: auto; }
 .appbar .menu {
   flex: none;
@@ -131,7 +132,7 @@ a.tape:hover { transform: rotate(-1deg); }
 .day-h svg { position: absolute; left: -2px; bottom: -2px; width: calc(100% + 8px); height: 8px; }
 .day-h svg path { fill: none; stroke: var(--chalk); stroke-width: 2; stroke-linecap: round; }
 .day.pending .day-h { color: var(--chalk); }
-.day-notes .slip { scroll-margin-top: calc(var(--bar) + var(--space-6)); }
+.day-notes .slip { scroll-margin-top: calc(var(--bar) + var(--space-6)); animation-duration: 200ms; animation-timing-function: cubic-bezier(.3,.7,.4,1); }
 .day-notes .slip:focus-visible { outline: 3px solid var(--tape); outline-offset: 4px; }
 /* A recado: same paper, smaller drawing and type. */
 .slip.recado > [aria-hidden] { width: 52px; height: 52px; }
@@ -180,7 +181,7 @@ a.tape:hover { transform: rotate(-1deg); }
 .bell-row .who-line span { text-transform: none; letter-spacing: 0; color: var(--ink-muted); }
 .bell-row .first { font: 28px/1.15 var(--font-hand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quiet { display: grid; justify-items: center; text-align: center; gap: var(--space-1); padding: var(--space-4) 0 var(--space-2); }
-.quiet:focus { outline: none; }
+.quiet:focus { outline: 3px solid var(--red); outline-offset: 2px; } /* red on paper, as in the prototype (07) */
 .quiet .mini { width: 52px; height: 52px; }
 .quiet p { margin: 0; }
 .quiet .said { font: var(--hand-md)/1.2 var(--font-hand); }
@@ -222,7 +223,9 @@ button.plain.wide { width: 100%; justify-content: center; margin-top: var(--spac
   margin: 0 0 var(--space-1);
 }
 .slip .who .sub, .note .who .sub { display: block; text-transform: none; letter-spacing: 0; font-size: var(--text-xs); color: var(--ink-muted); }
-.slip .who a.sub { padding-block: 4px; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+/* A 44 px target from ::after, without the line itself growing and pushing the note down. */
+.slip .who a.sub { position: relative; min-height: 0; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.slip .who a.sub::after { content: ""; position: absolute; inset: -12px 0; }
 .slip .who a.sub:hover { color: var(--ink); text-decoration-color: currentColor; }
 /* At 160 px the art beside the name leaves it a letter wide: the art goes on top. */
 @media (max-width: 239px) { .slip > [aria-hidden]:not(.new), .note > [aria-hidden] { float: none; display: block; margin-bottom: var(--space-2); } }
@@ -459,3 +462,6 @@ footer a { display: inline-flex; align-items: center; justify-content: center; m
 html.stale body > * {
   visibility: hidden;
 }
+/* Get a note now's answer, right under its row; empty takes no room. */
+.row-status { margin: calc(-1 * var(--space-2)) 0 var(--space-2); }
+.row-status:empty { margin: 0; }

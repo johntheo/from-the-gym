@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ENTRY_MAX_CHARS, ENTRY_MAX_WORDS } from "@/writer/writer";
 import { dayLabel, dayOf } from "@/lib/zone";
-import { LAYOUT, MIN_SIZE, cardImage, entryFontSize, splitForCircle, textBottom } from "./card";
+import { LAYOUT, MIN_SIZE, NOTE, cardImage, entryFontSize, noteLayout, splitForCircle, textBottom } from "./card";
 
 // Old pages (before ENTRY_MAX_CHARS): 45 words, long ones.
 const LONGEST = Array.from({ length: ENTRY_MAX_WORDS }, (_, i) => (i === 0 ? "234" : "everything")).join(" ");
@@ -82,5 +82,24 @@ describe("splitForCircle", () => {
     expect(splitForCircle("100 kg for 5. Again.").filter((w) => w.circled).map((w) => w.word)).toEqual(["100"]);
     expect(splitForCircle("You came 27 times.").find((w) => w.circled)?.word).toBe("27");
     expect(splitForCircle("No digits here.").some((w) => w.circled)).toBe(false);
+  });
+});
+
+describe("card do recado (docs/design/diary/cards.html)", () => {
+  it("a tira tem a altura do texto, no mínimo NOTE.minLines, centralizada na sua área; no 9:16 nada nos 250 px de cima (fita a 26 px acima)", () => {
+    for (const format of ["1x1", "9x16"] as const) {
+      const room = NOTE.room[format];
+      const short = noteLayout("4 days, the last time you vanished.", format);
+      const long = noteLayout(LONG_REAL, format);
+      expect(short.lines).toBe(NOTE.minLines);
+      expect(long.height).toBeGreaterThan(short.height);
+      for (const l of [short, long, noteLayout(CAPS, format)]) {
+        expect(l.top).toBeGreaterThanOrEqual(room.top);
+        expect(l.top + l.height).toBeLessThanOrEqual(room.bottom);
+      }
+      expect(Math.abs(short.top + short.height / 2 - (room.top + room.bottom) / 2)).toBeLessThanOrEqual(1);
+    }
+    expect(NOTE.room["9x16"].top - 26 - 14).toBeGreaterThanOrEqual(250); // tape above the slip, plus its tilt
+    expect(NOTE.room["9x16"].bottom).toBeLessThan(LAYOUT["9x16"].tapeTop);
   });
 });

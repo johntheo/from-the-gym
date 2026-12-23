@@ -129,15 +129,20 @@ export function RecadoButtons() {
 
   return (
     <>
-      {/* aria-disabled, not disabled: it stays in the Tab order and the status says why. */}
+      {/* aria-disabled, not disabled: it stays in the Tab order and the status says why. The status is a sibling, not
+          inside the button: the button's name stays "Get a note now" and the live region is read the same everywhere. */}
       <button type="button" className="row" onClick={quiet ? undefined : sendNow} aria-busy={busy} aria-disabled={quiet || busy || undefined} aria-describedby={statusId}>
         <span className="row-text">
           <span className="row-title">Get a note now</span>
-          <span className="row-sub" role="status" id={statusId}>
-            {busy ? "Your gym is writing…" : status || "Your gym leaves one on today's page. Try it."}
-          </span>
+          <span className="row-sub">Your gym leaves one on today&rsquo;s page. Try it.</span>
         </span>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
       </button>
+      <p className="row-sub row-status" role="status" id={statusId}>
+        {busy ? "Your gym is writing…" : status}
+      </p>
     </>
   );
 }

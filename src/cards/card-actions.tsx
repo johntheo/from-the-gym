@@ -45,7 +45,19 @@ export function cardFile(url: string, fileName: string): Promise<File> {
  * on a page from one workout, "Add to my Hevy workout". In each bilhete's share sheet and on /entries/:id.
  * `caption` adds the 9:16 preview with a line about the page.
  */
-export function CardActions({ entryId, createdAt, attachToHevy, caption }: { entryId: string; createdAt: Date; attachToHevy?: { off: string | null; added: boolean }; caption?: ReactNode }) {
+export function CardActions({
+  entryId,
+  createdAt,
+  attachToHevy,
+  caption,
+  sub = "Story card, 9:16. Your phone picks where it goes.",
+}: {
+  entryId: string;
+  createdAt: Date;
+  attachToHevy?: { off: string | null; added: boolean };
+  caption?: ReactNode;
+  sub?: string;
+}) {
   const url = (format: CardFormat) => `/entries/${entryId}/card/${format}`;
   const name = (format: CardFormat) => cardFileName({ id: entryId, createdAt }, format);
   const [file, setFile] = useState<File | null>(null);
@@ -98,7 +110,7 @@ export function CardActions({ entryId, createdAt, attachToHevy, caption }: { ent
           {preview ? <img src={preview} width={1080} height={1920} alt="" /> : <span className={styles.thumb} aria-hidden />}
           <p>
             {caption}
-            <span className={styles.sub}>Story card, 9:16. Your phone picks where it goes.</span>
+            <span className={styles.sub}>{sub}</span>
           </p>
         </div>
       )}

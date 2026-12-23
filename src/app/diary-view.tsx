@@ -13,12 +13,13 @@ import { Sheet } from "./sheet";
 
 type Note = DiaryDay["notes"][number];
 const TILTS = ["-1.4deg", "1.4deg", "-.6deg", "1deg"];
-const time = (d: Date, timeZone: string) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
+// "7:40 PM" never splits from its dot or its PM, on any width.
+const time = (d: Date, timeZone: string) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone }).replace(/\s/g, "\u00a0");
 
-/** "Chest Day · 7:40 PM" for a workout's page, "Left in your locker · 9:12 PM" for a recado. */
+/** "Chest Day · 7:40 PM" (the dot goes with the time when it wraps) for a workout's page, "Left in your locker · 9:12 PM" for a recado. */
 export function noteMeta(n: Note, timeZone: string) {
-  if (n.kind === "note") return `Left in your locker · ${time(n.createdAt, timeZone)}`;
-  return `${n.title || "Your logbook"} · ${time(n.startTime ?? n.createdAt, timeZone)}`;
+  if (n.kind === "note") return `Left in your locker ·\u00a0${time(n.createdAt, timeZone)}`;
+  return `${n.title || "Your logbook"} ·\u00a0${time(n.startTime ?? n.createdAt, timeZone)}`;
 }
 
 /** The pen line under a day's heading. */
@@ -81,6 +82,7 @@ function NoteCard({ note, i, day, timeZone }: { note: Note; i: number; day: stri
                 {name} · {day}
               </>
             }
+            sub={recado ? "A note left in your locker. Story card, 9:16." : undefined}
             // Add to Hevy only on a workout's page.
             attachToHevy={recado ? undefined : { off: attachOff(note), added: !!note.attachedAt && note.attachPendingMedia === null }}
           />
@@ -100,9 +102,8 @@ function PendingNote({ p, heading, about }: { p: Pending; heading: string; about
       {p.failed ? (
         <>
           <p className="hand">Dropped the pen on {about}. Give it a second go?</p>
-          {/* A full reload that may restart the writing (it only writes the days still missing). */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a reload on purpose */}
-          <a className="tape" href="/?retry=1">
+          {/* A full reload that writes this day again (the first diary, if it died, only writes the days still missing). */}
+          <a className="tape" href={`/?retry=${p.day}`}>
             Try again
           </a>
         </>

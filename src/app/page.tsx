@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { after, connection } from "next/server";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { characterSvg } from "@/cast/art";
 import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
@@ -8,9 +9,9 @@ import { syncLifter } from "@/lib/hevy-sync";
 import { daysLeft } from "@/lib/retention";
 import { SESSION_COOKIE, VERSION_COOKIE, verifySession } from "@/lib/session";
 import { lifterZone } from "@/lib/entry";
-import { WRITING_MS, writingSince } from "@/lib/deliveries";
+import { deliver, openDeliveries, retryDelivery, WRITING_MS } from "@/lib/deliveries";
 import { claimFirstDiary, FIRST_DIARY_MS, firstDiaryPlan, writeFirstDiary } from "@/lib/first-diary";
-import { dayHeading } from "@/lib/days";
+import { dayHeading, dayKey } from "@/lib/days";
 import { TZ_COOKIE, validZone } from "@/lib/zone";
 import { diaryFeed, exampleLogbook, FEED_DAYS, workoutCount } from "@/logbook/logbook";
 import { AppBar, MenuLink, OutMenu } from "./app-bar";
@@ -33,6 +34,8 @@ const ERRORS: Record<string, string> = {
 type Params = Promise<{ error?: string; erased?: string; days?: string; retry?: string }>;
 
 const TOKEN_WAIT_MS = 1_500;
+const JUST_READY_MS = 30_000;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 async function Connection({ searchParams }: { searchParams: Params }) {
   const jar = await cookies();
@@ -103,26 +106,48 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   // only Try again (?retry) starts it again, so an open page doesn't loop.
   const now = new Date();
   const firstRun = !lifter.diaryReadyAt && !tokenFailed && !syncError;
+  // The plan stays on screen a little after the end, so the last day and "Your diary is ready" get announced.
+  const justReady = !!lifter.diaryReadyAt && now.getTime() - lifter.diaryReadyAt.getTime() < JUST_READY_MS;
   let startedAt = lifter.diaryStartedAt;
   if (firstRun && (!startedAt || params.retry) && (await claimFirstDiary(lifter.id, now))) {
     startedAt = now;
     after(() => writeFirstDiary(lifter.id, timeZone).catch((err) => console.error("primeiro diário falhou", err)));
   }
+  const open = await openDeliveries(lifter.id, now);
+  // Try again on one day (?retry=<day>) after the first diary: its failed pages again, then a clean URL, so the
+  // polling that follows doesn't retry on every refresh.
+  if (lifter.diaryReadyAt && params.retry && DAY.test(params.retry)) {
+    const retry = open.filter((o) => !o.writing && dayKey(o.startTime, timeZone) === params.retry);
+    for (const o of retry) {
+      if (await retryDelivery(lifter.id, o.workoutId, now)) after(() => deliver(lifter.id, o.workoutId, { timeZone }));
+    }
+    redirect("/");
+  }
   const shownDays = Math.min(Math.max(Number(params.days) || FEED_DAYS, FEED_DAYS), 10 * FEED_DAYS);
-  const [feed, plan, workouts, writing] = await Promise.all([
+  const [feed, plan, workouts] = await Promise.all([
     diaryFeed(lifter.id, shownDays),
-    firstRun ? firstDiaryPlan(lifter.id, timeZone, now) : null,
+    firstRun || justReady ? firstDiaryPlan(lifter.id, timeZone, now) : null,
     workoutCount(lifter.id),
-    writingSince(lifter.id, now),
   ]);
-  const timedOut = !!startedAt && now.getTime() - startedAt.getTime() > FIRST_DIARY_MS;
-  const missing = plan?.days.filter((d) => !d.written) ?? [];
-  const pending: Pending[] = missing.map((d, i) => ({ day: d.day, character: d.character, active: i === 0, failed: timedOut }));
+  const writingFirst = firstRun && !!startedAt && now.getTime() - startedAt.getTime() <= FIRST_DIARY_MS;
+  const byWorkout = new Map(open.map((o) => [o.workoutId, o]));
+  // A planned day shows until the first diary is done (failed if it died); after that, only through its page's delivery.
+  const missing = (plan?.days ?? []).filter((d) => !d.written && (firstRun || (d.workoutId && byWorkout.has(d.workoutId))));
+  const pending: Pending[] = [];
+  for (const d of missing) {
+    const o = d.workoutId ? byWorkout.get(d.workoutId) : undefined;
+    pending.push({ day: d.day, character: d.character, active: false, failed: o ? !o.writing : !writingFirst });
+  }
+  for (const o of open) if (!missing.some((d) => d.workoutId === o.workoutId)) pending.push({ day: dayKey(o.startTime, timeZone), character: "the-locker", active: o.writing, failed: !o.writing });
+  // One placeholder a day (DiaryFeed keys by day), and the first one still writing shows the pen.
+  pending.splice(0, pending.length, ...pending.filter((p, i) => pending.findIndex((q) => q.day === p.day) === i));
+  const first = pending.find((p) => !p.failed);
+  if (first) first.active = true;
   const unread = bellItems(feed.days, now, timeZone);
-  // Polls while a page is on its way: the first diary, or a webhook page that lands after this render (one refresh
-  // from Revalidate wouldn't catch it). The render after it lands has no poll, which stops it.
-  const firstUntil = missing.length && !timedOut && startedAt ? startedAt.getTime() + FIRST_DIARY_MS + 2_000 : 0;
-  const pollUntil = Math.max(firstUntil, writing ? writing.getTime() + WRITING_MS : 0);
+  // Polls while a page is on its way: the first diary (until it's marked ready, so the end is announced), or a
+  // webhook page that lands after this render. The render after the last one lands has no poll, which stops it.
+  const firstUntil = writingFirst && startedAt ? startedAt.getTime() + FIRST_DIARY_MS + 2_000 : 0;
+  const pollUntil = Math.max(firstUntil, ...open.filter((o) => o.writing).map((o) => o.claimedAt.getTime() + WRITING_MS));
 
   const menu = (
     <>
@@ -165,8 +190,8 @@ async function Connection({ searchParams }: { searchParams: Params }) {
     // Without the history, "0 workouts" would be a lie: the notes above say why.
     if (!workouts) return tokenFailed || syncError ? null : <EmptyDiary />;
     // First login, nothing written yet: The Locker writes on the board alone.
-    if (!feed.days.length && missing.length && !timedOut) return <LoadingLocker sub />;
-    if (!feed.days.length && !missing.length) return <p className="after">Your gym is still taking notes.</p>;
+    if (!feed.days.length && writingFirst && !pending.some((p) => p.failed)) return <LoadingLocker sub />;
+    if (!feed.days.length && !pending.length) return <p className="after">Your gym is still taking notes.</p>;
     return <DiaryFeed days={feed.days} pending={pending} timeZone={timeZone} now={now} more={feed.more} nextDays={shownDays + FEED_DAYS} />;
   })();
 
@@ -177,7 +202,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
       <Revalidate stamp={crypto.randomUUID()} version={jar.get(VERSION_COOKIE)?.value ?? ""} />
       <ReadTracker ids={unread.map((u) => u.id)} />
       {pollUntil > 0 && <DiaryPoll until={pollUntil} />}
-      {plan && <DiaryAnnouncer ready={feed.days.map((d) => dayHeading(d.day, now, timeZone))} done={!missing.length} />}
+      {plan && <DiaryAnnouncer ready={feed.days.map((d) => dayHeading(d.day, now, timeZone))} done={!!lifter.diaryReadyAt} />}
       <main className="stack">
         <h1 className="sr-only">From the Gym</h1>
         {tokenFailed ? (

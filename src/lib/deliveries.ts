@@ -1,6 +1,6 @@
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { webhookDeliveries } from "@/db/schema";
+import { webhookDeliveries, workouts } from "@/db/schema";
 import { writeDiaryPage } from "./diary";
 
 // Every try counts: the first, Hevy's 3 resends (1, 5 and 15 min) and then the daily cron, so 2 days of cron.
@@ -22,15 +22,37 @@ const retryable = () =>
 // How long the home keeps checking for a page the webhook is still writing (the writer answers well within it).
 export const WRITING_MS = 5 * 60_000;
 
-/** When the lifter's newest page still being written (claimed, not done nor failed) started, or null. */
-export async function writingSince(lifterId: string, now = new Date()): Promise<Date | null> {
-  const [row] = await db
-    .select({ at: webhookDeliveries.claimedAt })
+const OPEN_DAYS_MS = 7 * 86_400_000;
+
+export type OpenDelivery = { workoutId: string; startTime: Date; claimedAt: Date; writing: boolean };
+
+/**
+ * The lifter's pages from the last week that aren't on the diary yet (the row keeps the lifter until success): being
+ * written now, or failed (or died) and waiting for a retry. The home shows each as a placeholder on its day.
+ */
+export async function openDeliveries(lifterId: string, now = new Date()): Promise<OpenDelivery[]> {
+  const rows = await db
+    .select({ workoutId: webhookDeliveries.workoutId, failedAt: webhookDeliveries.failedAt, claimedAt: webhookDeliveries.claimedAt, startTime: workouts.startTime })
     .from(webhookDeliveries)
-    .where(and(eq(webhookDeliveries.lifterId, lifterId), isNull(webhookDeliveries.failedAt), gt(webhookDeliveries.claimedAt, new Date(now.getTime() - WRITING_MS))))
-    .orderBy(desc(webhookDeliveries.claimedAt))
-    .limit(1);
-  return row?.at ?? null;
+    .innerJoin(workouts, and(eq(workouts.lifterId, lifterId), eq(workouts.id, webhookDeliveries.workoutId)))
+    .where(and(eq(webhookDeliveries.lifterId, lifterId), gt(webhookDeliveries.receivedAt, new Date(now.getTime() - OPEN_DAYS_MS))));
+  return rows.map(({ failedAt, ...r }) => ({ ...r, writing: !failedAt && r.claimedAt.getTime() > now.getTime() - WRITING_MS }));
+}
+
+/** Try again on a failed (or dead) page, by the lifter: claims it even out of the cron's tries. True if this call took it. */
+export async function retryDelivery(lifterId: string, workoutId: string, now = new Date()): Promise<boolean> {
+  const rows = await db
+    .update(webhookDeliveries)
+    .set({ failedAt: null, claimedAt: now, attempts: sql`${webhookDeliveries.attempts} + 1` })
+    .where(
+      and(
+        eq(webhookDeliveries.workoutId, workoutId),
+        eq(webhookDeliveries.lifterId, lifterId),
+        or(isNotNull(webhookDeliveries.failedAt), lt(webhookDeliveries.claimedAt, new Date(now.getTime() - WRITING_MS))),
+      ),
+    )
+    .returning({ workoutId: webhookDeliveries.workoutId });
+  return rows.length > 0;
 }
 
 /**

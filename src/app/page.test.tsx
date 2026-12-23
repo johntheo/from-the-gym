@@ -9,7 +9,7 @@ import { dayKey } from "@/lib/days";
 import { FEED_DAYS } from "@/logbook/logbook";
 import { encrypt } from "@/lib/crypto";
 import { signSession } from "@/lib/session";
-import { DiaryPoll } from "./diary-client";
+import { DiaryAnnouncer, DiaryPoll } from "./diary-client";
 
 const cookie = vi.hoisted(() => ({ value: "", tz: "UTC" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => ({ value: name === "tz" ? cookie.tz : cookie.value }) }) }));
@@ -36,6 +36,13 @@ async function tree(params: { error?: string; erased?: string; days?: string; re
   return resolve(Home({ searchParams: Promise.resolve(params) }));
 }
 const render = async (params: { error?: string; erased?: string; days?: string; retry?: string } = {}) => renderToStaticMarkup(await tree(params));
+
+/** The first element of this component type, with its props. */
+const findType = (node: ReactNode, type: unknown): ReactElement<Record<string, unknown>> | undefined => {
+  if (Array.isArray(node)) return node.map((n) => findType(n, type)).find(Boolean);
+  if (!isValidElement<{ children?: ReactNode }>(node)) return undefined;
+  return node.type === type ? (node as ReactElement<Record<string, unknown>>) : findType(node.props.children, type);
+};
 
 /** The first element whose children are exactly `text`. */
 const findByText = (node: ReactNode, text: string): ReactElement | undefined => {
@@ -189,8 +196,8 @@ describe("logado: o diário por dia", () => {
     expect(m.indexOf("Workout page.")).toBeLessThan(m.indexOf("Note A."));
     expect(m).toContain("Note B.");
     expect(m).not.toContain("Note C.");
-    expect(m).toMatch(/Chest Day · \d+:\d\d [AP]M/);
-    expect(m).toMatch(/Left in your locker · \d+:\d\d [AP]M/);
+    expect(m).toMatch(/Chest Day ·\u00a0\d+:\d\d\u00a0[AP]M/);
+    expect(m).toMatch(/Left in your locker ·\u00a0\d+:\d\d\u00a0[AP]M/);
     expect(m).toContain(">Send this note</h2>");
     expect(m).toContain(">Send this page</h2>");
     // Every note opens on its own page.
@@ -227,23 +234,22 @@ describe("logado: o diário por dia", () => {
     for (const t of ["Let your gym text you", 'role="switch"', "Get a note now", "Connected to Hevy as jane_lifts", 'href="/privacy"', "Erase my data", "Disconnect &amp; delete everything", "Works with Hevy"])
       expect(menu).toContain(t);
     expect(menu.indexOf("Get a note now")).toBeGreaterThan(menu.indexOf("Let your gym text you"));
+    // The live status sits next to the button, not inside it: the button's name doesn't change with it.
+    expect(menu).toMatch(/<\/svg><\/button><p class="row-sub row-status" role="status" id="[^"]+"><\/p>/);
     expect(html).not.toContain("Notes left for you");
     expect(html).not.toContain("/notes");
     expect(main(html)).not.toContain("Get a note now");
   });
 
-  it("página do webhook ainda sendo escrita: a home confere até ela chegar; escrita (ou falhou), para", async () => {
-    const polls = async () => {
-      const find = (node: ReactNode): boolean =>
-        Array.isArray(node) ? node.some(find) : isValidElement<{ children?: ReactNode }>(node) && (node.type === DiaryPoll || find(node.props.children));
-      return find(await tree());
-    };
-    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
+  it("página do webhook ainda sendo escrita: a home confere até ela chegar e mostra o dia escrevendo; escrita, para", async () => {
+    const polls = async () => !!findType(await tree(), DiaryPoll);
+    const workoutId = `pagetest-${randomBytes(4).toString("hex")}`;
+    await db.insert(workouts).values({ lifterId, id: workoutId, startTime: new Date(), data: bare });
     await entry({ text: "Older page.", day: day(1), readAt: read });
     expect(await polls()).toBe(false);
-    const workoutId = `pagetest-${randomBytes(4).toString("hex")}`;
     await db.insert(webhookDeliveries).values({ workoutId, lifterId });
     expect(await polls()).toBe(true);
+    expect(main(await render())).toContain("Today: still being written");
     await db.update(webhookDeliveries).set({ lifterId: null }).where(eq(webhookDeliveries.workoutId, workoutId));
     expect(await polls()).toBe(false);
     await db.delete(webhookDeliveries).where(eq(webhookDeliveries.workoutId, workoutId));
@@ -303,11 +309,41 @@ describe("primeiro login", () => {
     await entry({ kind: "note", day: today(), text: "Welcome." });
     const m = main(await render());
     expect(m).toContain("Dropped the pen on");
-    expect(m).toContain('href="/?retry=1"');
+    const yesterday = dayKey(new Date(Date.now() - 86_400_000), "UTC");
+    expect(m).toContain(`href="/?retry=${yesterday}"`);
     const started = (await db.select().from(lifters).where(eq(lifters.id, lifterId)))[0].diaryStartedAt!;
     expect(Date.now() - started.getTime()).toBeGreaterThan(5 * 60_000);
-    await render({ retry: "1" });
+    await render({ retry: yesterday });
     expect(Date.now() - (await db.select().from(lifters).where(eq(lifters.id, lifterId)))[0].diaryStartedAt!.getTime()).toBeLessThan(60_000);
+  });
+
+  it("um dia falhou e o diário ficou pronto: só ele fica, com Try again; o Try again tenta de novo e limpa a URL", async () => {
+    const [ok, bad] = [`pagetest-${randomBytes(4).toString("hex")}`, `pagetest-${randomBytes(4).toString("hex")}`];
+    const badDay = dayKey(new Date(Date.now() - 3 * 86_400_000), "UTC");
+    await db.update(lifters).set({ diaryReadyAt: new Date(Date.now() - 60 * 60_000) }).where(eq(lifters.id, lifterId));
+    await db.insert(workouts).values([
+      { lifterId, id: ok, startTime: new Date(Date.now() - 86_400_000), data: bare },
+      { lifterId, id: bad, startTime: new Date(Date.now() - 3 * 86_400_000), data: bare },
+    ]);
+    await entry({ text: "Written page.", workoutId: ok, day: dayKey(new Date(Date.now() - 86_400_000), "UTC") });
+    await db.insert(webhookDeliveries).values({ workoutId: bad, lifterId, failedAt: new Date() });
+    const m = main(await render());
+    expect(m).toContain("Written page.");
+    expect(m.match(/class="ph"/g)).toHaveLength(1);
+    expect(m).toContain("Dropped the pen on");
+    expect(m).toContain(`href="/?retry=${badDay}"`);
+
+    await expect(render({ retry: badDay })).rejects.toThrow("NEXT_REDIRECT");
+    expect((await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.workoutId, bad)))[0]).toMatchObject({ failedAt: null, attempts: 2 });
+    expect(main(await render())).toContain(": still being written");
+  });
+
+  it("o fim é anunciado: o anunciador continua uns segundos depois do diário pronto, com done", async () => {
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(Date.now() - 86_400_000), data: bare });
+    await db.update(lifters).set({ diaryReadyAt: new Date(Date.now() - 5_000) }).where(eq(lifters.id, lifterId));
+    expect(findType(await tree(), DiaryAnnouncer)?.props.done).toBe(true);
+    await db.update(lifters).set({ diaryReadyAt: new Date(Date.now() - 5 * 60_000) }).where(eq(lifters.id, lifterId));
+    expect(findType(await tree(), DiaryAnnouncer)).toBeUndefined();
   });
 });
 

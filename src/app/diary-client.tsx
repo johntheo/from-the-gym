@@ -63,9 +63,16 @@ export function ReadTracker({ ids }: { ids: string[] }) {
     const visible = new Set<string>();
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     const stop = (id: string) => (clearTimeout(timers.get(id)), timers.delete(id));
+    // Behind an open sheet (bell, menu, share) a note isn't being read.
+    const covered = () => !!document.querySelector("dialog[open]");
     const start = (id: string) => {
-      if (timers.has(id) || document.visibilityState !== "visible") return;
-      timers.set(id, setTimeout(() => (timers.delete(id), markRead(id)), READ_AFTER_MS));
+      if (timers.has(id) || document.visibilityState !== "visible" || covered()) return;
+      timers.set(id, setTimeout(() => (timers.delete(id), covered() ? undefined : markRead(id)), READ_AFTER_MS));
+    };
+    // A sheet closed: the notes in view start their 2 s again.
+    const onClose = () => {
+      [...timers.keys()].forEach(stop);
+      visible.forEach(start);
     };
     const io = new IntersectionObserver(
       (seen) => {
@@ -98,6 +105,7 @@ export function ReadTracker({ ids }: { ids: string[] }) {
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("hashchange", onHash);
     window.addEventListener("pagehide", onHide);
+    document.addEventListener("close", onClose, true); // a dialog's close doesn't bubble: capture it
     if (location.hash.length > 1) onHash();
     return () => {
       refresh = null;
@@ -106,6 +114,7 @@ export function ReadTracker({ ids }: { ids: string[] }) {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("hashchange", onHash);
       window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("close", onClose, true);
     };
   }, [key, router]);
   return null;
@@ -209,7 +218,8 @@ function BellList({ items, quiet }: { items: BellItem[]; quiet: string }) {
           </button>
         </>
       )}
-      <p role="status" className="muted">
+      {/* The success is only said (the quiet state shows it); an error stays on screen. */}
+      <p role="status" className={done ? "sr-only" : "muted"}>
         {status}
       </p>
     </>

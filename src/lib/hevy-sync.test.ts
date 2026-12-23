@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as erase } from "@/app/erase/route";
 import { db } from "@/db";
-import { exerciseTemplates, lifters, workouts } from "@/db/schema";
+import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
 import { encrypt } from "./crypto";
 import { deleteLifter } from "./hevy-oauth";
 import { HEVY_API_URL, syncLifter } from "./hevy-sync";
@@ -192,8 +192,9 @@ describe("Erase my data", () => {
   const eraseReq = (cookie: string) =>
     new NextRequest("http://localhost:3000/erase", { method: "POST", headers: { cookie: `${SESSION_COOKIE}=${cookie}` } });
 
-  it("apaga o cache, mantém a conexão e o histórico antigo não volta", async () => {
+  it("apaga o cache e as entradas, mantém a conexão e o histórico antigo não volta", async () => {
     await syncLifter(lifterId);
+    await db.insert(entries).values({ lifterId, kind: "entry", fact: "crutch", type: "crutch", character: "the-barbell", role: "clingy", text: "9", source: "fallback" });
     const res = await erase(eraseReq(signSession(lifterId)));
 
     expect(res.status).toBe(303);
@@ -201,6 +202,7 @@ describe("Erase my data", () => {
     expect(res.cookies.get(SESSION_COOKIE)).toBeUndefined();
     expect(await cachedIds()).toEqual([]);
     expect(await cachedTemplates()).toBe(0);
+    expect(await db.select().from(entries).where(eq(entries.lifterId, lifterId))).toEqual([]);
     expect(await syncedAt()).toBeInstanceOf(Date); // conexão e cursor continuam
 
     api.setEvents([{ type: "updated", workout: workout("w-novo", "2026-12-24T10:00:00Z") }]);

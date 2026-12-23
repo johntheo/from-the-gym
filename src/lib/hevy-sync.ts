@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { exerciseTemplates, lifters, workouts } from "@/db/schema";
+import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
 import { getAccessToken } from "./hevy-oauth";
 
 export const HEVY_API_URL = "https://api.hevyapp.com";
@@ -93,12 +93,13 @@ export async function syncLifter(lifterId: string): Promise<void> {
 /**
  * Erase my data: apaga o cache e mantém a conexão. O cursor vai para agora, então o histórico
  * antigo não volta; só treinos registrados ou editados depois entram no cache.
- * Tabelas futuras com dados do lifter (fatos, entradas, recados) também precisam ser apagadas aqui.
+ * Tabelas futuras com dados do lifter (ex.: fatos usados) também precisam ser apagadas aqui.
  */
 export async function eraseLifterData(lifterId: string): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.delete(workouts).where(eq(workouts.lifterId, lifterId));
     await tx.delete(exerciseTemplates).where(eq(exerciseTemplates.lifterId, lifterId));
+    await tx.delete(entries).where(eq(entries.lifterId, lifterId));
     // Soma a margem para o próximo since ser exatamente agora: nada de antes do erase volta.
     await tx.update(lifters).set({ syncedAt: new Date(Date.now() + SINCE_OVERLAP_MS) }).where(eq(lifters.id, lifterId));
   });

@@ -61,7 +61,7 @@ export function abandoned(workouts: HevyWorkout[], now: Date) {
   return { templateId: h.templateId, title: h.title, workouts: h.workouts.length, lastDone: last, daysSince: Math.floor((now.getTime() - Date.parse(last)) / DAY_MS) };
 }
 
-/** Exercício trocado: a same-muscle exercise that only shows up after the old one (done 3+ times) stopped. */
+/** Exercício trocado: a same-muscle exercise that only shows up after the old one (done 3+ times) stopped. `sessions`: times the old one was done. */
 export function swapped(workouts: HevyWorkout[], templates: HevyExerciseTemplate[]) {
   const muscle = new Map(templates.map((t) => [t.id, t.primary_muscle_group]));
   const history = byExercise(workouts).sort((a, b) => b.workouts.length - a.workouts.length);
@@ -69,7 +69,7 @@ export function swapped(workouts: HevyWorkout[], templates: HevyExerciseTemplate
     const m = muscle.get(old.templateId);
     const lastOld = Date.parse(old.workouts.at(-1)!.start_time);
     const next = history.find((h) => h !== old && m && muscle.get(h.templateId) === m && Date.parse(h.workouts[0].start_time) > lastOld);
-    if (next && m) return { from: old.title, to: next.title, muscle: m };
+    if (next && m) return { from: old.title, to: next.title, muscle: m, sessions: old.workouts.length };
   }
   return null;
 }

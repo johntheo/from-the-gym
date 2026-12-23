@@ -51,3 +51,21 @@ export const webhookDeliveries = pgTable("webhook_deliveries", {
   workoutId: text("workout_id").primaryKey(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Entradas do diário e recados escritos pelo elenco (src/writer). `source`: "llm" ou "fallback" (texto pronto).
+export const entries = pgTable(
+  "entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lifterId: lifterId(),
+    kind: text("kind", { enum: ["entry", "note"] }).notNull(),
+    fact: text("fact").notNull(),
+    type: text("type").notNull(),
+    character: text("character").notNull(),
+    role: text("role").notNull(),
+    text: text("text").notNull(),
+    source: text("source", { enum: ["llm", "fallback"] }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("entries_lifter_created_idx").on(t.lifterId, t.createdAt)],
+);

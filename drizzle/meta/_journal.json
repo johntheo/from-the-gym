@@ -64,6 +64,13 @@
       "when": 1798003873938,
       "tag": "0008_burly_kitty_pryde",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798011875079,
+      "tag": "0009_luxuriant_chamber",
+      "breakpoints": true
     }
   ]
 }

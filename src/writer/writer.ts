@@ -50,7 +50,8 @@ export function keyNumber({ type }: Casting, f: Facts): string {
 
 // Appearance, weight and body composition are off limits: the joke is about training behaviour.
 const BODY = /\b(body|bodies|fat|belly|gut|skinny|thin|physique|bmi|chubby|overweight|ripped|shredded|jacked|calories|appearance|waist|spine|skin|(lose|losing|lost|gain|gaining|gained) weight)\b/i;
-// Hevy has no gender (#21): the lifter is always "you". Words in the fact pass ("King Deadlift", "Man Maker").
+// Hevy has no gender (#21): the lifter is always "you". A name from the fact passes ("King Deadlift", "Man Maker"),
+// only where the text quotes that name: "Man, you…" in a Man Maker workout is still caught.
 const GENDERED = /\b(he|she|him|his|her|hers|himself|herself|m[ae]n|wom[ae]n|gentlem[ae]n|guys?|girls?|boys?|lady|ladies|dames?|dudes?|bros?|sirs?|madams?|ma'am|gals?|kings?(?!-size)|queens?(?!-size)|fellas?|fellows?|lads?|lass(es|ie)?|misters?|mrs?(?!\.?\s*olympia)|(?<!\d\s?)ms|bruh|bruv|brah|dolls?|dollface|broski|brosef|sis|sisters?|brothers?|babes?|dads?|moms?)\b/gi;
 const numbers = (s: string) => (s.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).map(Number);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -66,6 +67,20 @@ const WORD_NUMBERS: Record<string, number> = Object.fromEntries(
 // Time of day and weather: made up unless the fact says so (a workout titled "Morning Push").
 const SCENERY = /\b(morning|afternoon|evening|tonight|night|midnight|dawn|dusk|rain|rained|raining|rainy|snow|snowed|snowing|storm|stormy|sunny|weather)\b/gi;
 const WORD_NUMBER = new RegExp(`\\b(${Object.keys(WORD_NUMBERS).join("|")})\\b`, "gi");
+
+const strings = (v: unknown): string[] =>
+  typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(strings) : [];
+
+/** True when text[at, at+length) sits inside a quote of one of the fact's strings (an exercise or workout name). */
+function inFactName(text: string, at: number, length: number, fact: unknown): boolean {
+  const lower = text.toLowerCase();
+  return strings(fact).some((s) => {
+    const name = s.toLowerCase();
+    if (!name.trim()) return false;
+    for (let i = lower.indexOf(name); i !== -1 && i <= at; i = lower.indexOf(name, i + 1)) if (at + length <= i + name.length) return true;
+    return false;
+  });
+}
 
 /** Null when the text follows the rules, else the reason (fed back to the LLM on retry). `fact`: every number in the text must come from it. */
 export function checkText(text: string, number: string, kind: Kind, fact?: unknown): string | null {
@@ -89,7 +104,7 @@ export function checkText(text: string, number: string, kind: Kind, fact?: unkno
   if (kind === "entry" && text.trim().split(/\s+/).length > ENTRY_MAX_WORDS) return `it must be at most ${ENTRY_MAX_WORDS} words`;
   if (kind === "note" && text.length > NOTE_MAX_CHARS) return `it must be at most ${NOTE_MAX_CHARS} characters`;
   if (BODY.test(text)) return "it must never mention the body, weight or appearance";
-  const gendered = [...text.matchAll(GENDERED)].filter((m) => !factWords.has(m[0].toLowerCase()));
+  const gendered = [...text.matchAll(GENDERED)].filter((m) => !inFactName(text, m.index, m[0].length, fact));
   if (!/\byou/i.test(text) || gendered.length) return 'it must speak to the lifter as "you", with no gendered words';
   return null;
 }
@@ -234,9 +249,14 @@ export function openRouterLlm(key = process.env.OPENROUTER_API_KEY, model = proc
   };
 }
 
-export async function saveWritings(lifterId: string, written: Written[], workoutId?: string) {
+export async function saveWritings(
+  lifterId: string,
+  written: Written[],
+  { workoutId, demo }: { workoutId?: string; demo?: boolean } = {},
+  conn: Pick<typeof db, "insert"> = db,
+) {
   if (!written.length) return;
-  await db.insert(entries).values(
-    written.map(({ casting: { fact, type, character, role }, kind, text, source }) => ({ lifterId, kind, fact, type, character, role, text, source, workoutId })),
+  await conn.insert(entries).values(
+    written.map(({ casting: { fact, type, character, role }, kind, text, source }) => ({ lifterId, kind, fact, type, character, role, text, source, workoutId, demo })),
   );
 }

@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 // Disconnect apaga a linha do lifter: tabelas futuras com dados dele devem usar FK com onDelete: "cascade".
 export const lifters = pgTable("lifters", {
@@ -46,10 +46,16 @@ export const exerciseTemplates = pgTable(
 );
 
 // IDs do webhook workout.created já processados (dedupe por workoutId), guardados por 30 dias.
-// Sem lifterId de propósito: só o ID do treino, nada que identifique o lifter.
+// `lifterId` só enquanto a página não sai: apagado no sucesso (ou no Erase). Sem tentativas, fica até a retenção (30 dias).
+// `failedAt`: a página falhou; o reenvio da Hevy ou o cron diário tenta de novo, até MAX_ATTEMPTS (src/lib/deliveries.ts).
 export const webhookDeliveries = pgTable("webhook_deliveries", {
   workoutId: text("workout_id").primaryKey(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  lifterId: uuid("lifter_id").references(() => lifters.id, { onDelete: "cascade" }),
+  attempts: integer("attempts").notNull().default(1),
+  failedAt: timestamp("failed_at", { withTimezone: true }),
+  // When the current try started: a try that never finished (the function died) is retried after a while.
+  claimedAt: timestamp("claimed_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // Entradas do diário e recados escritos pelo elenco (src/writer). `source`: "llm" ou "fallback" (texto pronto).
@@ -65,6 +71,8 @@ export const entries = pgTable(
     role: text("role").notNull(),
     text: text("text").notNull(),
     source: text("source", { enum: ["llm", "fallback"] }).notNull(),
+    // "Get a note now": a recado the lifter asked for. Doesn't count toward the daily limits (src/recados/rules.ts).
+    demo: boolean("demo").notNull().default(false),
     // Treino Hevy de onde a página saiu (webhook). Null no Logbook e em entradas antigas: não dá para anexar.
     workoutId: text("workout_id"),
     // "Add to my Hevy workout": marcado antes do POST e mantido depois do 201, para nunca anexar duas vezes.

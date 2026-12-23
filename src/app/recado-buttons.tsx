@@ -21,10 +21,20 @@ const send = (method: string, url: string, body: unknown) =>
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
-async function detect(): Promise<Push> {
+/**
+ * The browser may still hold a subscription the server gave up on (the push service answered 404/410, or Erase):
+ * then it's off, and the stale one is dropped so "Let your gym text you" makes a fresh one. If the check fails, trust the browser.
+ */
+export async function detect(): Promise<Push> {
   if (!KEY || !("serviceWorker" in navigator) || !("PushManager" in window)) return isIos() && !standalone() ? "ios" : "unsupported";
   const sub = await (await navigator.serviceWorker.register("/sw.js")).pushManager.getSubscription();
-  return sub ? "on" : Notification.permission === "denied" ? "denied" : "off";
+  if (sub) {
+    const res = await fetch(`/push/subscribe?endpoint=${encodeURIComponent(sub.endpoint)}`).catch(() => null);
+    const { state } = res?.ok ? ((await res.json()) as { state: "on" | "off" | "other" }) : { state: "on" };
+    if (state === "on") return "on";
+    if (state === "off") await sub.unsubscribe().catch(() => {});
+  }
+  return Notification.permission === "denied" ? "denied" : "off";
 }
 
 function usePush() {
@@ -83,6 +93,7 @@ export function RecadoButtons() {
     try {
       const res = await send("POST", "/push/recado", {});
       if (res.status === 429) return setStatus("Give your gym a moment. It just wrote to you.");
+      if (res.status === 409 && (await res.clone().json()).error === "reconnect hevy") return setStatus("Reconnect Hevy first. Your gym can't read you right now.");
       if (!res.ok) throw new Error(String(res.status));
       const { pushed } = (await res.json()) as { pushed: number };
       if (pushed > 0) setStatus("Sent. Check your notifications.");

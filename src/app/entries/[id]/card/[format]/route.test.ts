@@ -54,6 +54,8 @@ describe("GET /entries/:id/card/:format", () => {
       expect(res.headers.get("content-type")).toBe("image/png");
       // Not kept in the browser cache: after Erase the same URL must be a 404, not yesterday's card.
       expect(res.headers.get("cache-control")).toBe("private, no-store");
+      // One name per entry, so a second page's download doesn't overwrite (or become "(1)") the first one.
+      expect(res.headers.get("content-disposition")).toMatch(new RegExp(`filename="from-the-gym-\\d{4}-\\d{2}-\\d{2}-${entryId.slice(0, 8)}-${format}\\.png"`));
     }
   }, 30_000);
 

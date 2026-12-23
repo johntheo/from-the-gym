@@ -5,7 +5,7 @@ import { track } from "@vercel/analytics/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as erase } from "@/app/erase/route";
 import { db } from "@/db";
-import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
+import { entries, exerciseTemplates, lifters, pushSubscriptions, webhookDeliveries, workouts } from "@/db/schema";
 import { encrypt } from "./crypto";
 import { deleteLifter, HEVY_TIMEOUT_MS } from "./hevy-oauth";
 import { HEVY_API_URL, syncLifter } from "./hevy-sync";
@@ -250,6 +250,19 @@ describe("Erase my data", () => {
     api.setEvents([{ type: "updated", workout: workout("w-novo", "2026-12-24T10:00:00Z") }]);
     await syncLifter(lifterId);
     expect(await cachedIds()).toEqual(["w-novo"]);
+  });
+
+  it("nenhum recado sai depois: esquece os navegadores e as páginas do webhook que falharam", async () => {
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${lifterId}`;
+    await db.insert(pushSubscriptions).values({ lifterId, endpoint, p256dh: "p", auth: "a", timeZone: "UTC" });
+    const workoutId = `synctest-${lifterId}`;
+    await db.insert(webhookDeliveries).values({ workoutId, lifterId, failedAt: new Date() });
+
+    await erase(eraseReq(signSession(lifterId)));
+    expect(await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.lifterId, lifterId))).toEqual([]);
+    // The row stays (dedupe), without the lifter and with nothing to retry.
+    expect(await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.workoutId, workoutId))).toMatchObject([{ lifterId: null, failedAt: null }]);
+    await db.delete(webhookDeliveries).where(eq(webhookDeliveries.workoutId, workoutId));
   });
 
   it("ignora cookie de sessão forjado", async () => {

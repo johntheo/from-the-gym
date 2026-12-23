@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
+import { entries, exerciseTemplates, lifters, pushSubscriptions, webhookDeliveries, workouts } from "@/db/schema";
 import { getAccessToken, HEVY_TIMEOUT_MS, markTokenFailed, TokenRejected } from "./hevy-oauth";
 
 // The env override points local manual tests at a fake Hevy (never set it in production).
@@ -108,6 +108,10 @@ export async function eraseLifterData(lifterId: string): Promise<void> {
     await tx.delete(workouts).where(eq(workouts.lifterId, lifterId));
     await tx.delete(exerciseTemplates).where(eq(exerciseTemplates.lifterId, lifterId));
     await tx.delete(entries).where(eq(entries.lifterId, lifterId));
+    // No recado after an erase: every browser is forgotten (the lifter can turn texts on again), and no failed
+    // webhook page is retried. The delivery row stays as the dedupe, without the lifter.
+    await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.lifterId, lifterId));
+    await tx.update(webhookDeliveries).set({ lifterId: null, failedAt: null }).where(eq(webhookDeliveries.lifterId, lifterId));
     // Soma a margem para o próximo since ser exatamente agora: nada de antes do erase volta.
     await tx.update(lifters).set({ syncedAt: new Date(Date.now() + SINCE_OVERLAP_MS) }).where(eq(lifters.id, lifterId));
   });

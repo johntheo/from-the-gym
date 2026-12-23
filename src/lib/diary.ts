@@ -38,6 +38,6 @@ export async function writeDiaryPage(lifterId: string, workoutId: string): Promi
 
   const casting = leastRecent(castings, past.map((p) => p.type));
   const page = await write(casting, facts, "entry");
-  await saveWritings(lifterId, [page], workoutId);
+  await saveWritings(lifterId, [page], { workoutId });
   return page;
 }

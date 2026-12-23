@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { lifters, pushSubscriptions } from "@/db/schema";
 import { SESSION_COOKIE, signSession } from "@/lib/session";
-import { DELETE, POST } from "./route";
+import { DELETE, GET, POST } from "./route";
 
 const BASE = "http://localhost:3000";
 const sub = (id: string) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${id}`, keys: { p256dh: "p", auth: "a" } });
@@ -56,5 +56,20 @@ describe("/push/subscribe", () => {
     // O próprio dono ainda atualiza o fuso.
     expect((await POST(req("POST", { subscription: sub(other), timeZone: "Asia/Tokyo" }, other))).status).toBe(200);
     expect(await subsOf(other)).toMatchObject([{ timeZone: "Asia/Tokyo" }]);
+  });
+
+  it("GET diz se o servidor ainda manda para este navegador (depois de um 404/410 ou do Erase, não)", async () => {
+    const check = (endpoint: string, lifterId?: string) =>
+      GET(new NextRequest(`${BASE}/push/subscribe?endpoint=${encodeURIComponent(endpoint)}`, { headers: lifterId ? { cookie: `${SESSION_COOKIE}=${signSession(lifterId)}` } : {} }));
+    const mine = sub(`${me}-check`);
+    await POST(req("POST", { subscription: mine, timeZone: "UTC" }, me));
+    expect(await (await check(mine.endpoint, me)).json()).toEqual({ state: "on" });
+    // The push service gave up and sendRecado deleted the row.
+    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, mine.endpoint));
+    expect(await (await check(mine.endpoint, me)).json()).toEqual({ state: "off" });
+    // Another lifter's endpoint on this browser: off for me, but not mine to unsubscribe.
+    await POST(req("POST", { subscription: sub(`${other}-check`), timeZone: "UTC" }, other));
+    expect(await (await check(sub(`${other}-check`).endpoint, me)).json()).toEqual({ state: "other" });
+    expect((await check(mine.endpoint)).status).toBe(401);
   });
 });

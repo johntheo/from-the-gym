@@ -1,10 +1,13 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { FEW_WORKOUTS } from "@/cast/casting";
 import { db } from "@/db";
 import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
 import { emptyAccount } from "@/facts/personas/empty-account";
 import { januaryGhost } from "@/facts/personas/january-ghost";
 import { newAccount } from "@/facts/personas/new-account";
+import { lifterEntry } from "@/lib/entry";
+import { signSession } from "@/lib/session";
 import type { Llm } from "@/writer/writer";
 import { ensureLogbook, exampleLogbook, logbookCastings, withDeadline } from "./logbook";
 
@@ -73,6 +76,32 @@ describe("ensureLogbook", () => {
     const { entries: logbook } = await ensureLogbook(id, null);
     expect(logbook).toHaveLength(3);
     expect(logbook.map((e) => e.text)).not.toContain("From the webhook.");
+
+    await db.delete(lifters).where(eq(lifters.id, id));
+  });
+
+  it("Logbook de 1 a 3 treinos é reescrito quando chegam mais treinos (fica igual ao dos demais)", async () => {
+    const [{ id }] = await db
+      .insert(lifters)
+      .values({ hevyUserId: `logbook-${crypto.randomUUID()}`, username: "ghost", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
+      .returning({ id: lifters.id });
+    const rows = januaryGhost.workouts.map((w) => ({ lifterId: id, id: w.id, startTime: new Date(w.start_time), data: w }));
+    await db.insert(exerciseTemplates).values(januaryGhost.templates.map((t) => ({ lifterId: id, id: t.id, data: t })));
+    await db.insert(workouts).values(rows.slice(0, FEW_WORKOUTS));
+    const few = await ensureLogbook(id, null);
+    expect(few.entries.length).toBeGreaterThan(0);
+    expect((await ensureLogbook(id, null)).entries).toEqual(few.entries); // same history: not rewritten
+
+    await db.insert(workouts).values(rows.slice(FEW_WORKOUTS));
+    const full = await ensureLogbook(id, null);
+    expect(full.entries).toHaveLength(3);
+    // Rewritten in place: the old bilhetes keep their ids, so a shared /entries/:id link still opens.
+    expect(full.entries.slice(0, few.entries.length).map((e) => e.id)).toEqual(few.entries.map((e) => e.id));
+    vi.stubEnv("SESSION_SECRET", "session-secret-de-teste");
+    const session = signSession(id);
+    for (const e of few.entries) expect(await lifterEntry(session, e.id)).toMatchObject({ id: e.id, text: full.entries.find((f) => f.id === e.id)!.text });
+    vi.unstubAllEnvs();
+    expect(await db.select().from(entries).where(eq(entries.lifterId, id))).toHaveLength(3);
 
     await db.delete(lifters).where(eq(lifters.id, id));
   });

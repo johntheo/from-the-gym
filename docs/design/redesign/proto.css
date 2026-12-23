@@ -1,0 +1,24 @@
+/* Redesign prototypes: shared tokens. Static docs only; the app's tokens live in src/app/globals.css. */
+@font-face { font-family: "Reenie Beanie"; src: url("../../../src/cards/fonts/ReenieBeanie.ttf"); font-display: block; }
+@font-face { font-family: "Special Elite"; src: url("../../../src/cards/fonts/SpecialElite.ttf"); font-display: block; }
+:root {
+  color-scheme: light;
+  --ink: #1D2A4A; --paper: #F6F0E1; --locker: #2E4A3B; --red: #C8321E; --rule: #D8CDB4; --tape: #E9D9A6; --ink-muted: #4A5468;
+  /* new */
+  --locker-deep: #243C30;   /* app bar and sheet scrim: one step darker than the board. Paper on it 10.47:1 */
+  --paper-dim: #EDE5D0;     /* pressed state on paper */
+  --chalk: #DCE5DE;         /* small text on the green board (dates, counters). 7.55:1 on --locker */
+  --scrim: rgb(29 42 74 / .55);
+  --font-hand: "Reenie Beanie", cursive; --font-type: "Special Elite", ui-monospace, monospace;
+  --text-xs: 14px; --text-sm: 16px; --text-md: 20px; --hand-md: 32px; --hand-lg: 44px; --hand-xl: 64px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --radius: 2px; --tap: 44px; --bar: 56px;
+  --shadow-note: 0 1px 0 rgb(0 0 0 / .15), 0 6px 14px -6px rgb(0 0 0 / .45);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: var(--text-sm)/1.5 var(--font-type); color: var(--ink); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--tape); outline-offset: 2px; }
+.on-paper :focus-visible, .sheet :focus-visible, .note :focus-visible { outline-color: var(--red); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

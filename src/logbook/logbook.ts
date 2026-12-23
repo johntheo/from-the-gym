@@ -1,5 +1,5 @@
 import { and, asc, desc, eq } from "drizzle-orm";
-import { castFacts, logbook } from "@/cast/casting";
+import { castFacts, FEW_WORKOUTS, logbook } from "@/cast/casting";
 import { db } from "@/db";
 import { entries, exerciseTemplates, workouts } from "@/db/schema";
 import { extractFacts, type FactsInput } from "@/facts/facts";
@@ -7,8 +7,6 @@ import type { HevyExerciseTemplate, HevyWorkout } from "@/facts/hevy";
 import { januaryGhost } from "@/facts/personas/january-ghost";
 import { fallbackText, openRouterLlm, saveWritings, writeAll, type Llm } from "@/writer/writer";
 
-// Logbook: the first card after connecting. 0 workouts → no bilhetes; 1–3 → at most 2; more → 3.
-export const FEW_WORKOUTS = 3;
 // The whole Logbook must show up in < 10 s after connecting; sync + LLM share that, so the LLM gets 6 s.
 const LLM_BUDGET_MS = 6_000;
 

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { like } from "drizzle-orm";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { lifters } from "@/db/schema";
 import { encrypt } from "@/lib/crypto";
@@ -49,6 +49,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   await db.delete(lifters).where(like(lifters.hevyUserId, "pagetest-%"));
 });
 
@@ -73,4 +74,28 @@ it("token recusado: avisa para reconectar", async () => {
 it("sem sessão: Connect Hevy", async () => {
   cookie.value = "";
   expect(await render()).toContain("Connect Hevy");
+});
+
+describe("primeira visita (synced_at null) com a Hevy falhando", () => {
+  const firstVisit = (fields: Partial<typeof lifters.$inferInsert> = {}) =>
+    db.update(lifters).set({ syncedAt: null, ...fields }).where(like(lifters.hevyUserId, "pagetest-%"));
+
+  it("token expirado e refresh recusado: pede reconexão, sem a piada de conta vazia", async () => {
+    vi.stubEnv("HEVY_CLIENT_ID", "id");
+    vi.stubEnv("HEVY_CLIENT_SECRET", "secret");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 400 })));
+    await firstVisit({ accessTokenExpiresAt: new Date(Date.now() - 1000) });
+    const html = await render();
+    expect(html).toContain("Reconnect Hevy");
+    expect(html).not.toContain("0 workouts");
+  });
+
+  it("Hevy fora do ar: o Locker avisa que não conseguiu ler, sem a piada de conta vazia", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    await firstVisit();
+    const html = await render();
+    expect(html).toMatch(/role="alert".*couldn&#x27;t read your Hevy/);
+    expect(html).not.toContain("0 workouts");
+    expect(html).not.toContain("Reconnect Hevy");
+  });
 });

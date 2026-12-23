@@ -1,5 +1,5 @@
 import { CAST, characterSvg, type CharacterId, type Role } from "@/cast/art";
-import { FEW_WORKOUTS } from "@/logbook/logbook";
+import { FEW_WORKOUTS } from "@/cast/casting";
 
 type Slip = { character: string; role: string; text: string };
 

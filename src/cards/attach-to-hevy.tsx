@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import styles from "./card-actions.module.css";
 
 type Workout = { id: string; title: string; startTime: string };
@@ -22,6 +22,7 @@ export function AttachToHevy({ entryId, off, added = false }: { entryId: string;
   const [state, setState] = useState<State>(off ? { at: "off", message: off, added } : { at: "idle" });
   // The clicked button unmounts: move focus to what replaced it, so a screen reader hears the preview or the result.
   const focusTo = useRef<"preview" | "status" | null>(null);
+  const statusId = useId();
   const preview = useRef<HTMLParagraphElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -62,7 +63,7 @@ export function AttachToHevy({ entryId, off, added = false }: { entryId: string;
 
   const busy = state.at === "checking" || state.at === "attaching";
   const statusLine = (
-    <p role="status" className={styles.status} ref={status} tabIndex={-1}>
+    <p role="status" id={statusId} className={styles.status} ref={status} tabIndex={-1}>
       {state.message}
     </p>
   );
@@ -90,7 +91,16 @@ export function AttachToHevy({ entryId, off, added = false }: { entryId: string;
       ) : (
         <>
           <div className={styles.row}>
-            <button type="button" className={styles.attach} disabled={busy || state.at === "off"} aria-busy={state.at === "checking"} onClick={check}>
+            {/* Off stays in the Tab order (aria-disabled, not disabled) so a screen reader hears why, from the status line. */}
+            <button
+              type="button"
+              className={styles.attach}
+              disabled={busy}
+              aria-disabled={state.at === "off" || undefined}
+              aria-describedby={state.at === "off" ? statusId : undefined}
+              aria-busy={state.at === "checking"}
+              onClick={state.at === "off" ? undefined : check}
+            >
               {state.at === "checking" ? "Checking your workout…" : state.at === "off" && state.added ? "On your Hevy workout" : "Add to my Hevy workout"}
             </button>
           </div>

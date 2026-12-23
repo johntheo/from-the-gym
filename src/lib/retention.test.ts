@@ -149,4 +149,8 @@ describe("daysLeft", () => {
     expect(daysLeft(ago(6.9), now)).toBe(1);
     expect(daysLeft(ago(9), now)).toBe(1);
   });
+
+  it("relógio adiantado (token_failed_at no futuro) não passa de 7", () => {
+    expect(daysLeft(ago(-2), now)).toBe(7);
+  });
 });

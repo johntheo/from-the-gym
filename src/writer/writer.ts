@@ -50,8 +50,8 @@ export function keyNumber({ type }: Casting, f: Facts): string {
 
 // Appearance, weight and body composition are off limits: the joke is about training behaviour.
 const BODY = /\b(body|bodies|fat|belly|gut|skinny|thin|physique|bmi|chubby|overweight|ripped|shredded|jacked|calories|appearance|waist|spine|skin|(lose|losing|lost|gain|gaining|gained) weight)\b/i;
-// Hevy has no gender (#21): the lifter is always "you".
-const GENDERED = /\b(he|she|him|his|her|hers|himself|herself|m[ae]n|wom[ae]n|gentlem[ae]n|guys?|girls?|boys?|lady|ladies|dames?|dudes?|bros?|sirs?|madams?|ma'am|gals?|kings?|queens?|fellas?|fellows?|lads?|lass(es|ie)?|misters?|mrs?|ms|bruh|bruv|brah|dolls?|dollface|broski|brosef|sis|sisters?|brothers?|babes?|dads?|moms?)\b/i;
+// Hevy has no gender (#21): the lifter is always "you". Words in the fact pass ("King Deadlift", "Man Maker").
+const GENDERED = /\b(he|she|him|his|her|hers|himself|herself|m[ae]n|wom[ae]n|gentlem[ae]n|guys?|girls?|boys?|lady|ladies|dames?|dudes?|bros?|sirs?|madams?|ma'am|gals?|kings?(?!-size)|queens?(?!-size)|fellas?|fellows?|lads?|lass(es|ie)?|misters?|mrs?(?!\.?\s*olympia)|(?<!\d\s?)ms|bruh|bruv|brah|dolls?|dollface|broski|brosef|sis|sisters?|brothers?|babes?|dads?|moms?)\b/gi;
 const numbers = (s: string) => (s.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).map(Number);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -69,6 +69,7 @@ const WORD_NUMBER = new RegExp(`\\b(${Object.keys(WORD_NUMBERS).join("|")})\\b`,
 
 /** Null when the text follows the rules, else the reason (fed back to the LLM on retry). `fact`: every number in the text must come from it. */
 export function checkText(text: string, number: string, kind: Kind, fact?: unknown): string | null {
+  const factWords = new Set(fact === undefined ? [] : JSON.stringify(fact).toLowerCase().match(/[a-z]+/g));
   const plain = text.replace(/(\d),(?=\d{3}\b)/g, "$1");
   if (!new RegExp(`(?<![\\d.])${number}(?!\\d|\\.\\d)`).test(plain)) return `it must contain the number ${number}, in digits`;
   if (fact !== undefined) {
@@ -82,14 +83,14 @@ export function checkText(text: string, number: string, kind: Kind, fact?: unkno
     const months = new Set([...json.matchAll(/\d{4}-(\d{2})-\d{2}/g)].map((m) => MONTHS[Number(m[1]) - 1]));
     const calendar = [...text.matchAll(CALENDAR)].map((m) => m[1]).filter((w) => !json.includes(w) && !months.has(w));
     if (calendar.length) return `it names days or months that are not in the fact (${calendar.join(", ")})`;
-    const factWords = new Set(json.toLowerCase().match(/[a-z]+/g));
     const scenery = [...text.matchAll(SCENERY)].map((m) => m[0]).filter((w) => !factWords.has(w.toLowerCase()));
     if (scenery.length) return `it invents a time of day or weather (${scenery.join(", ")}) that is not in the fact`;
   }
   if (kind === "entry" && text.trim().split(/\s+/).length > ENTRY_MAX_WORDS) return `it must be at most ${ENTRY_MAX_WORDS} words`;
   if (kind === "note" && text.length > NOTE_MAX_CHARS) return `it must be at most ${NOTE_MAX_CHARS} characters`;
   if (BODY.test(text)) return "it must never mention the body, weight or appearance";
-  if (!/\byou/i.test(text) || GENDERED.test(text)) return 'it must speak to the lifter as "you", with no gendered words';
+  const gendered = [...text.matchAll(GENDERED)].filter((m) => !factWords.has(m[0].toLowerCase()));
+  if (!/\byou/i.test(text) || gendered.length) return 'it must speak to the lifter as "you", with no gendered words';
   return null;
 }
 

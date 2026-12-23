@@ -51,6 +51,20 @@ describe("validação", () => {
     expect(checkText("9 times you came at night.", "9", "entry", { title: "Knight Press", count: 9 })).toMatch(/night/);
   });
 
+  it("gênero: não pega falso positivo nem palavra que vem do fato", () => {
+    const fact = { title: "King Deadlift", count: 9 };
+    expect(checkText("9 King Deadlifts, and you still came back.", "9", "entry", fact)).toBeNull();
+    expect(checkText("9 Man Makers. You did every one.", "9", "entry", { exercise: "Man Maker", sessions: 9 })).toBeNull();
+    expect(checkText("You rest 450 ms per set. 9 sets.", "9", "entry")).toBeNull();
+    expect(checkText("A king-size 9 sets from you.", "9", "entry")).toBeNull();
+    expect(checkText("9 sets. You train like it's Mr. Olympia.", "9", "entry")).toBeNull();
+    // Fora do fato continua barrado.
+    expect(checkText("9 sets. You train like a king.", "9", "entry", { count: 9 })).toMatch(/gendered/);
+    expect(checkText("9 sets, man. You came back.", "9", "entry", { count: 9 })).toMatch(/gendered/);
+    expect(checkText("9 sets. Ms. Locker misses you.", "9", "entry")).toMatch(/gendered/);
+    expect(checkText("9 sets. He says you came back.", "9", "entry", fact)).toMatch(/gendered/);
+  });
+
   it("regenera quando a LLM inventa o dia ou o clima", async () => {
     const facts = extractFacts(benchBro);
     const c = castFacts(facts, benchBro.templates).find((x) => x.type === "crutch")!;

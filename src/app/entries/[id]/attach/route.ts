@@ -33,8 +33,15 @@ async function ownEntry(request: NextRequest, id: string) {
   return entry ?? null;
 }
 
-const hevy = async (lifterId: string, path: string, init: RequestInit = {}) =>
-  fetch(new URL(path, HEVY_API_URL), { ...init, headers: { ...init.headers, authorization: `Bearer ${await getAccessToken(lifterId)}` } });
+// A refused refresh or a network error becomes a 502 with a message, like any other Hevy failure.
+const hevy = async (lifterId: string, path: string, init: RequestInit = {}) => {
+  try {
+    return await fetch(new URL(path, HEVY_API_URL), { ...init, headers: { ...init.headers, authorization: `Bearer ${await getAccessToken(lifterId)}` } });
+  } catch (err) {
+    console.error("attach: Hevy call failed", err);
+    return new Response(null, { status: 502 });
+  }
+};
 
 // shortcut: attaches to the lifter's latest cached workout, since entries don't keep their workoutId; store it if pages pile up.
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

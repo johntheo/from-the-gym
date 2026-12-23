@@ -123,6 +123,15 @@ describe("GET /entries/:id/attach (preview)", () => {
     expect((await GET(req("GET", empty), ctx())).status).toBe(404);
   });
 
+  it("answers with a message when the token can't be refreshed or Hevy is down", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    }));
+    const res = await GET(req("GET", owner), ctx());
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toMatch(/try again/i);
+  });
+
   it("is a 404 without a session or for another lifter's entry, and calls nobody", async () => {
     expect((await GET(req("GET"), ctx())).status).toBe(404);
     expect((await GET(req("GET", other), ctx())).status).toBe(404);

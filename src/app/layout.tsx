@@ -1,6 +1,7 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Reenie_Beanie, Special_Elite } from "next/font/google";
+import { TZ_SCRIPT } from "@/lib/zone";
 import "./globals.css";
 
 // Caderno do armário: Reenie Beanie (handwriting) and Special Elite (typewriter captions).
@@ -17,13 +18,15 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: ["/og.png"] },
 };
 
-// Always light paper, no dark mode (globals.css sets color-scheme: light): the browser bar matches --paper.
-export const viewport: Viewport = { themeColor: "#F6F0E1" };
+// The browser bar matches the AppBar (--locker-deep); same value as manifest.theme_color.
+export const viewport: Viewport = { themeColor: "#243C30" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${hand.variable} ${type.variable}`}>
       <body>
+        {/* The browser's time zone, so dates match the lifter's day without push (src/lib/zone). */}
+        <script dangerouslySetInnerHTML={{ __html: TZ_SCRIPT }} />
         {children}
         {/* Vercel Web Analytics: sem cookies, sem ID persistente. Fora da Vercel não envia nada. */}
         <Analytics />

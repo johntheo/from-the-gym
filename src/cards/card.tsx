@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { CAST, type CharacterId, type Role, characterSvg } from "@/cast/art";
 import { exerciseName } from "@/facts/facts";
+import { dayOf } from "@/lib/zone";
 
 // Página do diário as an image (Satori): 1:1 for Hevy (it shrinks everything to fit 800x800), 9:16 for stories.
 // Caderno do armário (docs/SPEC.md#visual, tokens from docs/brand/ui-identity.md): a ruled paper note on the locker green,
@@ -26,15 +27,15 @@ const LOGO_RATIO = 381.96 / 92; // viewBox of brand/logo-lockup-horizontal-on-da
 
 // Everything in card pixels. The note is the paper; the locker green shows around it and holds the logo.
 // 1:1: text stays ≥150px from the sides, so Instagram's 3:4 profile grid doesn't crop it.
-// 9:16: art and tape stay out of the top and bottom 270px, where the Stories UI sits; the logo ends above the last 250px.
+// 9:16: art and tape stay out of the top and bottom 270px, where the Stories UI sits; the logo ends ~330px above the bottom, clear of the reply bar.
 export const LAYOUT = {
   "1x1": {
     width: 1080, height: 1080, note: { top: 36, bottom: 930 }, left: 156, right: 150,
     art: 200, artTop: 72, rulesFrom: 336, maxSize: 88, date: 60, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
   },
   "9x16": {
-    width: 1080, height: 1920, note: { top: 36, bottom: 1520 }, left: 156, right: 100,
-    art: 300, artTop: 290, rulesFrom: 660, maxSize: 104, date: 80, name: 44, tape: 40, tapeTop: 1482, logo: 72, logoTop: 1590,
+    width: 1080, height: 1920, note: { top: 36, bottom: 1440 }, left: 156, right: 100,
+    art: 300, artTop: 290, rulesFrom: 660, maxSize: 104, date: 80, name: 44, tape: 40, tapeTop: 1402, logo: 72, logoTop: 1510,
   },
 } as const;
 const BORDER = 36;
@@ -74,7 +75,11 @@ export function textBottom(text: string, size: number, format: CardFormat): numb
   return L.rulesFrom - Math.round(line * 0.72) + lines * line;
 }
 
-/** Handwriting size for the entry: the biggest that ends above the tape (QA 39), never cut. Short texts get the big letters. */
+// Reenie Beanie never under 28 px (ui-identity.md) once the card is seen 390 px wide: 28 × 1080 / 390.
+// The writer keeps entries short enough for it (ENTRY_MAX_CHARS); older, longer pages shrink further rather than run off the paper.
+export const MIN_SIZE = 78;
+
+/** Handwriting size for the entry: the biggest that ends above the tape (QA 39), never cut. */
 export function entryFontSize(text: string, format: CardFormat): number {
   const { maxSize, tapeTop } = LAYOUT[format];
   let size = maxSize;
@@ -90,15 +95,6 @@ export function splitForCircle(text: string): { word: string; circled: boolean }
   return words.map((word, j) => ({ word, circled: j === i }));
 }
 
-/** "December 22", in the lifter's zone (IANA). A zone the runtime doesn't know falls back to UTC instead of breaking the page. */
-export function dayOf(d: Date, timeZone = "UTC"): string {
-  const day = (zone: string) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: zone });
-  try {
-    return day(timeZone);
-  } catch {
-    return day("UTC");
-  }
-}
 
 let fonts: Promise<{ name: string; data: Buffer; weight: 400; style: "normal" }[]> | undefined;
 const loadFonts = () =>

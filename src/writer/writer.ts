@@ -13,6 +13,8 @@ export type Llm = (prompt: { system: string; user: string }) => Promise<string>;
 export type Written = { casting: Casting; kind: Kind; text: string; source: "llm" | "fallback" };
 
 export const ENTRY_MAX_WORDS = 45;
+// Past this the 1:1 card's handwriting drops under MIN_SIZE (78 px; ~180 characters fit, src/cards/card.tsx).
+export const ENTRY_MAX_CHARS = 170;
 export const NOTE_MAX_CHARS = 110;
 const ATTEMPTS = 3;
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -102,6 +104,7 @@ export function checkText(text: string, number: string, kind: Kind, fact?: unkno
     if (scenery.length) return `it invents a time of day or weather (${scenery.join(", ")}) that is not in the fact`;
   }
   if (kind === "entry" && text.trim().split(/\s+/).length > ENTRY_MAX_WORDS) return `it must be at most ${ENTRY_MAX_WORDS} words`;
+  if (kind === "entry" && text.length > ENTRY_MAX_CHARS) return `it must be at most ${ENTRY_MAX_CHARS} characters`;
   if (kind === "note" && text.length > NOTE_MAX_CHARS) return `it must be at most ${NOTE_MAX_CHARS} characters`;
   if (BODY.test(text)) return "it must never mention the body, weight or appearance";
   const gendered = [...text.matchAll(GENDERED)].filter((m) => !inFactName(text, m.index, m[0].length, fact));
@@ -202,7 +205,7 @@ const SYSTEM = `You write one short diary line in the voice of a gym character (
 Rules:
 - Use the one fact given, with its exact number written in digits. Every number you write must come from the fact, and never spell numbers out in words.
 - Never invent anything the fact doesn't say: no day of the week, date, month, time of day, weather (rain, snow, the cold), place, other people or events. Only name a day or month if the fact contains it.
-- Entry: at most ${ENTRY_MAX_WORDS} words, ending with a twist (the last sentence changes the meaning). Note (recado): one notification line, at most ${NOTE_MAX_CHARS} characters.
+- Entry: at most ${ENTRY_MAX_WORDS} words and ${ENTRY_MAX_CHARS} characters, ending with a twist (the last sentence changes the meaning). Note (recado): one notification line, at most ${NOTE_MAX_CHARS} characters.
 - Specific beats adjectives: counts, dates, exercise names.
 - Never talk about appearance, weight, the body or body composition. The joke is about training behaviour.
 - Speak to the lifter in second person ("you"). Never "he", "she" or gendered words (man, woman, guy, girl, dame).

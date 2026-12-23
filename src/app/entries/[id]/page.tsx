@@ -3,17 +3,21 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
-import { dayOf } from "@/cards/card";
 import { CardActions } from "@/cards/card-actions";
 import { attachOff } from "@/lib/attach";
 import { lifterEntry } from "@/lib/entry";
 import { SESSION_COOKIE } from "@/lib/session";
+import { dayOf, TZ_COOKIE } from "@/lib/zone";
+import { exerciseName } from "@/facts/facts";
 import { AppBar } from "../../app-bar";
 import { LockerNote, nameOf } from "../../logbook-view";
 
 type Params = Promise<{ id: string }>;
 // The signed-in lifter's entry, or null. Cached per request: the metadata and the page both ask.
-const findEntry = cache(async (id: string) => lifterEntry((await cookies()).get(SESSION_COOKIE)?.value, id));
+const findEntry = cache(async (id: string) => {
+  const jar = await cookies();
+  return lifterEntry(jar.get(SESSION_COOKIE)?.value, id, jar.get(TZ_COOKIE)?.value);
+});
 
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -32,7 +36,7 @@ async function Entry({ params }: { params: Params }) {
     <>
       <h1>Page from {dayOf(entry.createdAt, entry.timeZone)}</h1>
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, per-lifter PNG route; next/image would proxy and cache it */}
-      <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${entry.text}`} style={cardBox} />
+      <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${exerciseName(entry.text)}`} style={cardBox} />
       <div className="note">
         <CardActions entryId={entry.id} createdAt={entry.createdAt} attachToHevy={{ off: attachOff(entry), added: !!entry.attachedAt && entry.attachPendingMedia === null }} />
       </div>

@@ -193,6 +193,7 @@ describe("escritor", () => {
     expect(exerciseName("Bench Press (Barbell)")).toBe("Bench Press");
     expect(exerciseName("Squat")).toBe("Squat");
     expect(exerciseName("(Barbell)")).toBe("(Barbell)");
+    expect(exerciseName("Squat (Smith Machine). 5 sets (100 kg each), 3 (three!) drop sets")).toBe("Squat. 5 sets (100 kg each), 3 (three!) drop sets");
     const llm = vi.fn(simulatedLlm);
     await write(crutch, facts, "entry", llm);
     expect(llm.mock.calls[0][0].user).not.toContain("(Barbell)");

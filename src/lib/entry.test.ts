@@ -3,7 +3,7 @@ import { like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { entries, lifters, pushSubscriptions } from "@/db/schema";
-import { lifterEntry } from "./entry";
+import { lifterEntry, lifterZone } from "./entry";
 import { signSession } from "./session";
 
 const newLifter = async () =>
@@ -29,11 +29,16 @@ describe("lifterEntry", () => {
     await db.insert(pushSubscriptions).values({ endpoint: `https://push.test/${randomBytes(4).toString("hex")}`, lifterId: zoned, p256dh: "k", auth: "a", timeZone: "America/Sao_Paulo" });
   });
 
-  it("brings the time zone saved with the lifter's push subscription, else UTC", async () => {
+  it("time zone: the push one, else the browser's tz cookie, else UTC; a bad zone is skipped", async () => {
     const [a] = await db.insert(entries).values({ ...row, lifterId: zoned, kind: "entry" }).returning();
     const [b] = await db.insert(entries).values({ ...row, lifterId: plain, kind: "entry" }).returning();
-    expect((await lifterEntry(signSession(zoned), a.id))?.timeZone).toBe("America/Sao_Paulo");
+    expect((await lifterEntry(signSession(zoned), a.id, "Asia/Tokyo"))?.timeZone).toBe("America/Sao_Paulo");
+    expect((await lifterEntry(signSession(plain), b.id, "America/Los_Angeles"))?.timeZone).toBe("America/Los_Angeles");
+    expect((await lifterEntry(signSession(plain), b.id, "Mars/Olympus"))?.timeZone).toBe("UTC");
     expect((await lifterEntry(signSession(plain), b.id))?.timeZone).toBe("UTC");
+    expect(await lifterZone(zoned, "Asia/Tokyo")).toBe("America/Sao_Paulo");
+    expect(await lifterZone(plain, "Asia/Tokyo")).toBe("Asia/Tokyo");
+    expect(await lifterZone(plain)).toBe("UTC");
   });
 
   it("a recado (kind note) has no page: null", async () => {

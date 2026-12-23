@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { ENTRY_MAX_WORDS } from "@/writer/writer";
-import { LAYOUT, cardImage, dayOf, entryFontSize, splitForCircle, textBottom } from "./card";
+import { ENTRY_MAX_CHARS, ENTRY_MAX_WORDS } from "@/writer/writer";
+import { dayLabel, dayOf } from "@/lib/zone";
+import { LAYOUT, MIN_SIZE, cardImage, entryFontSize, splitForCircle, textBottom } from "./card";
 
-// The longest entry the writer allows (45 words), with long words.
+// Old pages (before ENTRY_MAX_CHARS): 45 words, long ones.
 const LONGEST = Array.from({ length: ENTRY_MAX_WORDS }, (_, i) => (i === 0 ? "234" : "everything")).join(" ");
-// QA 39: a real 45-word entry of ~360 characters.
+// QA 39: an old 45-word page of ~360 characters.
 const LONG_REAL =
   "234 sets of everything you could possibly imagine, logged across fourteen relentless months, and somehow not a single one of them was for me, the forgotten muscle holding up every heavy barbell, every awkward dumbbell, every questionable machine you ever touched, while you kept telling everybody in the locker room that consistency was your favourite thing.";
 // Worst glyphs: capital W is the widest letter.
 const CAPS = ["REMINDER:", ...Array.from({ length: ENTRY_MAX_WORDS - 1 }, () => "WWWWWWW")].join(" ");
+// The longest the writer allows now: ENTRY_MAX_CHARS, cut at a word. Real sentences, not only long words (those can go a bit under).
+const atMax = (t: string) => t.slice(0, t.lastIndexOf(" ", ENTRY_MAX_CHARS));
+const ALLOWED = [atMax(LONG_REAL), atMax("I counted 9. You never asked me how I was doing. I'm fine. Really. I'll be here, waiting, like always, while you pretend the other benches in this gym were ever going to love you the way I did.")];
 const pngSize = (b: Buffer) => [b.readUInt32BE(16), b.readUInt32BE(20)];
 
 describe("date on the card and the page", () => {
@@ -21,11 +25,22 @@ describe("date on the card and the page", () => {
     expect(dayOf(lateNight)).toBe("December 23");
     expect(dayOf(lateNight, "Not/AZone")).toBe("December 23");
   });
+  it("the bilhete shows the same day as the card", () => {
+    expect(dayLabel(lateNight, "America/Sao_Paulo")).toBe("Tue, Dec 22");
+    expect(dayLabel(lateNight, "Mars/Olympus")).toBe("Wed, Dec 23");
+  });
 });
 
 describe("handwriting size (QA 39)", () => {
   it.each(["1x1", "9x16"] as const)("%s: the longest allowed entry stays on the paper, above the tape", (format) => {
-    for (const text of [LONGEST, LONG_REAL, CAPS]) expect(textBottom(text, entryFontSize(text, format), format)).toBeLessThanOrEqual(LAYOUT[format].tapeTop);
+    for (const text of [LONGEST, LONG_REAL, CAPS, atMax(LONGEST), ...ALLOWED]) expect(textBottom(text, entryFontSize(text, format), format)).toBeLessThanOrEqual(LAYOUT[format].tapeTop);
+  });
+
+  it.each(["1x1", "9x16"] as const)("%s: every entry the writer allows gets ≥ 78 px (28 px seen 390 px wide)", (format) => {
+    for (const text of ALLOWED) {
+      expect(text.length).toBeLessThanOrEqual(ENTRY_MAX_CHARS);
+      expect(entryFontSize(text, format), text).toBeGreaterThanOrEqual(MIN_SIZE);
+    }
   });
 
   it("short entries keep the big letters; longer ones only get smaller", () => {
@@ -37,9 +52,6 @@ describe("handwriting size (QA 39)", () => {
 });
 
 describe("card 1:1", () => {
-  it("stays legible shrunk to 800x800: handwriting ≥ 36px even for a 360-character entry", () => {
-    expect(entryFontSize(LONG_REAL, "1x1") * (800 / 1080)).toBeGreaterThanOrEqual(36);
-  });
 
   it("keeps the text out of Instagram's 3:4 grid crop (135px each side)", () => {
     expect(Math.min(LAYOUT["1x1"].left, LAYOUT["1x1"].right)).toBeGreaterThanOrEqual(150);

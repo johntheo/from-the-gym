@@ -39,3 +39,7 @@ _Avoid_: daily card, story
 **Recado**:
 A notificação enviada ao lifter fora do app, escrita como a fala de um personagem (ex.: depois de vários dias sem treinar).
 _Avoid_: push, lembrete, nudge
+
+**Caixa de recados**:
+O lugar dentro do app onde ficam todos os recados recebidos, inclusive os que não chegaram por push.
+_Avoid_: inbox, notificações

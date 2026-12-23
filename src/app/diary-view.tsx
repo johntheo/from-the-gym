@@ -70,6 +70,7 @@ function NoteCard({ note, i, day, timeZone }: { note: Note; i: number; day: stri
           <CardActions
             entryId={note.id}
             createdAt={noteAt(note)}
+            timeZone={timeZone}
             caption={
               <>
                 {name} · {day}

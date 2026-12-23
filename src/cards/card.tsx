@@ -34,11 +34,11 @@ export const DOMAIN = "FromTheGym.xyz"; // next to the mark, so whoever sees the
 export const LAYOUT = {
   "1x1": {
     width: 1080, height: 1080, note: { top: 36, bottom: 930 }, left: 156, right: 150,
-    art: 200, artTop: 72, rulesFrom: 336, maxSize: 88, date: 60, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
+    art: 200, artTop: 72, rulesFrom: 336, maxSize: 88, meta: 26, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
   },
   "9x16": {
     width: 1080, height: 1920, note: { top: 36, bottom: 1440 }, left: 156, right: 100,
-    art: 300, artTop: 290, rulesFrom: 660, maxSize: 104, date: 80, name: 44, tape: 40, tapeTop: 1402, logo: 72, logoTop: 1510,
+    art: 300, artTop: 290, rulesFrom: 660, maxSize: 104, meta: 30, name: 44, tape: 40, tapeTop: 1402, logo: 72, logoTop: 1510,
   },
 } as const;
 const BORDER = 36;
@@ -267,6 +267,9 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
   const rules = Array.from({ length: Math.floor((L.note.bottom - L.rulesFrom) / line) + 1 }, (_, i) => L.rulesFrom + i * line);
   const textWidth = L.width - L.left - L.right;
+  const meta = noteMeta(entry, entry.timeZone ?? "UTC");
+  const cut = meta.lastIndexOf(" ·");
+  const [title, when] = [meta.slice(0, cut), `\u00a0${meta.slice(cut + 1)}`]; // Satori drops a span's leading space
 
   return new ImageResponse(
     (
@@ -286,9 +289,13 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
           <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={L.art} height={L.art} alt="" />
           <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{noteMeta(entry, entry.timeZone ?? "UTC")}</div>
-            <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
+            <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, color: INK_MUTED, letterSpacing: "0.06em" }}>
               {(character?.name ?? entry.character).toUpperCase()}
+            </div>
+            {/* A label, not the character's voice: Special Elite, one line. Hevy titles are free text: the title gets the ellipsis, the time always shows. */}
+            <div style={{ display: "flex", fontFamily: "Special Elite", fontSize: L.meta, marginTop: 10, color: INK_MUTED, whiteSpace: "nowrap" }}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}>{title}</span>
+              <span style={{ flexShrink: 0 }}>{when}</span>
             </div>
           </div>
         </div>

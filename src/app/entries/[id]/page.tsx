@@ -42,7 +42,7 @@ async function Entry({ params }: { params: Params }) {
       <img src={`/entries/${entry.id}/card/1x1`} width={1080} height={1080} alt={`${nameOf(entry.character)}: ${exerciseName(entry.text)}`} style={cardBox} />
       <div className="note">
         {/* A recado has no workout: no Hevy row. */}
-        <CardActions entryId={entry.id} createdAt={noteAt(entry)} attachToHevy={entry.kind === "entry" ? { off: attachOff(entry), added: !!entry.attachedAt && entry.attachPendingMedia === null, workoutId: entry.workoutId } : undefined} />
+        <CardActions entryId={entry.id} createdAt={noteAt(entry)} timeZone={entry.timeZone} attachToHevy={entry.kind === "entry" ? { off: attachOff(entry), added: !!entry.attachedAt && entry.attachPendingMedia === null, workoutId: entry.workoutId } : undefined} />
       </div>
     </>
   );

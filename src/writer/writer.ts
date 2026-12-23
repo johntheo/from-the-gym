@@ -51,7 +51,7 @@ export function keyNumber({ type }: Casting, f: Facts): string {
 // Appearance, weight and body composition are off limits: the joke is about training behaviour.
 const BODY = /\b(body|bodies|fat|belly|gut|skinny|thin|physique|bmi|chubby|overweight|ripped|shredded|jacked|calories|appearance|waist|spine|skin|(lose|losing|lost|gain|gaining|gained) weight)\b/i;
 // Hevy has no gender (#21): the lifter is always "you".
-const GENDERED = /\b(he|she|him|his|her|hers|man|woman|guy|girl|lady|dame|dude|bro|sir|madam)\b/i;
+const GENDERED = /\b(he|she|him|his|her|hers|himself|herself|m[ae]n|wom[ae]n|gentlem[ae]n|guys?|girls?|boys?|lady|ladies|dames?|dudes?|bros?|sirs?|madams?|ma'am)\b/i;
 const numbers = (s: string) => (s.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).map(Number);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -92,21 +92,24 @@ export function checkText(text: string, number: string, kind: Kind, fact?: unkno
   return null;
 }
 
+// Hevy titles can be ~100 chars; clip at a word so the recado fits NOTE_MAX_CHARS and the entry the word limit.
+const clip = (t: string, max = 40) => (t.length <= max ? t : `${t.slice(0, max).replace(/\s+\S*$/, "")}…`);
+
 /** The character's ready-made text, used when the LLM fails or there's no key. */
 export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
   const n = keyNumber(c, f);
   const me = name(c);
   const t: Record<Casting["type"], () => [entry: string, note: string]> = {
     crutch: () => [
-      `${n} of your ${f.crutch!.totalWorkouts} workouts had me in them. ${f.crutch!.title}. You call it routine. I call it us. Don't you dare try something new.`,
+      `${n} of your ${f.crutch!.totalWorkouts} workouts had me in them. ${clip(f.crutch!.title)}. You call it routine. I call it us. Don't you dare try something new.`,
       `${n} workouts together. You're coming back today, right?`,
     ],
     swapped: () => [
-      `${n} sessions we had, you and me. Then you met ${f.swapped!.to}. You didn't even say goodbye. I hope you're happy. I'm not.`,
+      `${n} sessions we had, you and me. Then you met ${clip(f.swapped!.to)}. You didn't even say goodbye. I hope you're happy. I'm not.`,
       `${n} sessions, and you left me. I'm still here.`,
     ],
     abandoned: () => [
-      `${n} days since you last did ${f.abandoned!.title} with me. ${f.abandoned!.workouts} times you came back. Then nothing. If anyone asks, tell them I was good to you.`,
+      `${n} days since you last did ${clip(f.abandoned!.title)} with me. ${f.abandoned!.workouts} times you came back. Then nothing. If anyone asks, tell them I was good to you.`,
       `${n} days. Still here. Still waiting for you.`,
     ],
     longestGap: () => [
@@ -128,7 +131,7 @@ export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
       `${n} sets. Just saying hi. You never do.`,
     ],
     frozenLoad: () => [
-      `${f.frozenLoad!.weightKg} kg for ${f.frozenLoad!.reps}. ${n} sessions in a row. Same ${f.frozenLoad!.title}. I'm not saying you should add a plate. I'm just saying you could.`,
+      `${f.frozenLoad!.weightKg} kg for ${f.frozenLoad!.reps}. ${n} sessions in a row. Same ${clip(f.frozenLoad!.title)}. I'm not saying you should add a plate. I'm just saying you could.`,
       `${n} sessions at ${f.frozenLoad!.weightKg} kg. Are you feeling brave today?`,
     ],
     warmup: () => [
@@ -140,8 +143,8 @@ export function fallbackText(c: Casting, f: Facts, kind: Kind): string {
       `${n} seconds per set. I know what you were doing.`,
     ],
     title: () => [
-      `"${f.title!.mostCommon.title}". ${n} times. I keep your stuff, I don't judge. But you could call it something else. Just once.`,
-      `"${f.title!.mostCommon.title}", ${n} times. You could surprise me.`,
+      `"${clip(f.title!.mostCommon.title)}". ${n} times. I keep your stuff, I don't judge. But you could call it something else. Just once.`,
+      `"${clip(f.title!.mostCommon.title)}", ${n} times. You could surprise me.`,
     ],
   };
   return t[c.type]()[kind === "entry" ? 0 : 1];

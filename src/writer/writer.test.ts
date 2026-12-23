@@ -65,6 +65,8 @@ describe("validação", () => {
   it("segunda pessoa e nunca fala de corpo", () => {
     expect(checkText("He came 9 times.", "9", "entry")).toMatch(/you/);
     expect(checkText("9 times you shut my door like a man with secrets.", "9", "entry")).toMatch(/gendered/);
+    for (const w of ["Dames", "dames", "men", "Women", "guys", "girls", "ladies", "dudes", "bros", "sirs", "gentlemen", "boys", "himself"])
+      expect(checkText(`9 times you came. ${w} noticed.`, "9", "entry"), w).toMatch(/gendered/);
     expect(checkText("You came 9 times and your belly noticed.", "9", "entry")).toMatch(/body/);
     expect(checkText("9 sessions. Your body deserves better.", "9", "entry")).toMatch(/body/);
   });
@@ -88,6 +90,25 @@ describe.each(Object.entries(personas))("%s", (_, persona) => {
   it("o texto pronto de cada papel passa na validação", () => {
     for (const c of castings)
       for (const kind of ["entry", "note"] as const) expect(checkText(fallbackText(c, facts, kind), keyNumber(c, facts), kind, facts[c.fact])).toBeNull();
+  });
+});
+
+describe("texto pronto com título longo (~100 caracteres)", () => {
+  const long = "Push Pull Legs Upper Lower Chest Back Shoulders Arms Accessories Finisher Superset Circuit Program A";
+  it.each([["Bench Bro", benchBro], ["January Ghost", januaryGhost]] as const)("%s: recado cabe e entrada passa", (_, persona) => {
+    const facts = structuredClone(extractFacts(persona));
+    if (facts.crutch) facts.crutch.title = long;
+    if (facts.swapped) facts.swapped.to = long;
+    if (facts.abandoned) facts.abandoned.title = long;
+    if (facts.frozenLoad) facts.frozenLoad.title = long;
+    if (facts.title) facts.title.mostCommon.title = long;
+    const castings = castFacts(facts, persona.templates);
+    expect(castings.some((c) => ["crutch", "swapped", "abandoned", "frozenLoad", "title"].includes(c.type))).toBe(true);
+    for (const c of castings)
+      for (const kind of ["entry", "note"] as const) {
+        const text = fallbackText(c, facts, kind);
+        expect(checkText(text, keyNumber(c, facts), kind, facts[c.fact]), `${c.type} ${kind}: ${text}`).toBeNull();
+      }
   });
 });
 

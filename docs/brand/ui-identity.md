@@ -13,7 +13,9 @@ O app ainda não tem CSS nem Tailwind. Quando o #36 criar o `src/app/globals.css
   --paper: #F6F0E1;      /* bilhete, fundo de página */
   --locker: #2E4A3B;     /* fundo do Logbook e dos cards */
   --red: #C8321E;        /* número circulado, margem. Nunca texto sobre --locker */
-  --rule: #D8CDB4;       /* pauta. Só decoração */
+  --rule: #D8CDB4;       /* pauta. Só decoração; não usar como fundo de botão */
+  --tape: #E9D9A6;       /* fita crepe: ação principal ("Connect Hevy") e selos. Tinta sobre fita 10,08:1 */
+  --danger: var(--red);  /* ação destrutiva: texto e borda, nunca fundo */
   --ink-muted: #4A5468;  /* texto secundário sobre papel, 6,69:1 */
 
   /* tipo */
@@ -38,6 +40,18 @@ O app ainda não tem CSS nem Tailwind. Quando o #36 criar o `src/app/globals.css
 
 `--ink-muted` sobre papel: 6,69:1 (AA). Para os outros contrastes, veja a tabela no README.
 
+## Botões
+
+| Tipo | Como é | Contraste |
+| --- | --- | --- |
+| Principal ("Connect Hevy", selo "Example, not real data") | Fita crepe: fundo `--tape`, texto `--ink` em Special Elite, levemente torta | Tinta sobre fita 10,08:1; fita sobre `--locker` 6,92:1 |
+| Destrutiva ("Erase my data", "Disconnect & delete everything") | Fundo transparente sobre `--paper`, texto `--danger` e borda de 2px `--danger`, `--radius` | Vermelho sobre papel 4,70:1 (AA texto; ≥ 3:1 para a borda) |
+
+- A fita nunca é `--rule`: a pauta é decoração e some sobre o papel.
+- Sobre `--paper` a fita quase não tem borda (1,24:1); o texto em tinta é o que identifica o botão. Prefira a fita sobre `--locker`.
+- **Destrutiva nunca usa fita nem fica sobre `--locker`** (vermelho sobre verde = 1,82:1). Coloque-a num bilhete de papel.
+- Destrutiva pede um passo de confirmação antes de apagar.
+
 ## O elenco e os papéis na UI
 
 | Elemento | Regra |
@@ -59,6 +73,7 @@ Cada PR de tela responde sim a tudo. Um "não" bloqueia o merge.
 - [ ] **Sem emoji como ícone.** Ícones são traço de caneta (rough.js) ou nada.
 - [ ] **Sem hero centralizado.** Texto alinhado à esquerda, na margem do caderno. Centralizar só o botão "Connect Hevy" numa tela vazia.
 - [ ] **Texto de verdade.** Nada de lorem, "Unlock your potential", "Track smarter". Use a voz do produto: "Log one workout. We'll be watching."
+- [ ] **Ação principal em fita (`--tape`), ação destrutiva em `--danger`** (texto + borda, nunca fundo). Nenhum botão com fundo `--rule` ou `--red`.
 - [ ] **Um raio só** (`--radius`). Botão, bilhete e caixa de recados usam o mesmo.
 - [ ] **Alvo de toque com 44 px ou mais** (`--tap`), inclusive links do rodapé.
 - [ ] **Contraste AA**: 4,5:1 texto normal, 3:1 texto de 24 px ou mais. Nada de tinta ou vermelho sobre o verde.

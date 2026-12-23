@@ -12,6 +12,9 @@ export const lifters = pgTable("lifters", {
   // Cursor do /v1/workouts/events?since=. Null = ainda não baixou o histórico.
   syncedAt: timestamp("synced_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  // Retenção: apagamos após 90 dias sem visita e 7 dias depois que o refresh token falhar.
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  tokenFailedAt: timestamp("token_failed_at", { withTimezone: true }),
 });
 
 const lifterId = () =>
@@ -41,3 +44,10 @@ export const exerciseTemplates = pgTable(
   },
   (t) => [primaryKey({ columns: [t.lifterId, t.id] })],
 );
+
+// IDs do webhook workout.created já processados (dedupe por workoutId), guardados por 30 dias.
+// Sem lifterId de propósito: só o ID do treino, nada que identifique o lifter.
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  workoutId: text("workout_id").primaryKey(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});

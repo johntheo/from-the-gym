@@ -23,3 +23,18 @@ export function databaseUrl(e: Record<string, string | undefined> = process.env)
 export function migrationUrl(e: Record<string, string | undefined> = process.env): string | undefined {
   return e.DATABASE_URL_UNPOOLED || e.FTG_DATABASE_URL_UNPOOLED || databaseUrl(e);
 }
+
+/**
+ * The database the tests may use: TEST_DATABASE_URL only, local, and named `*_test`. Tests delete rows (retention
+ * deletes lifters whose token failed), so they must never reach a database with real data.
+ */
+export function testDatabaseUrl(e: Record<string, string | undefined> = process.env): string {
+  const raw = e.TEST_DATABASE_URL;
+  if (!raw) throw new Error("Os testes precisam de TEST_DATABASE_URL (um banco local terminado em _test; ver README)");
+  const url = new URL(raw);
+  const name = url.pathname.slice(1);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || !name.endsWith("_test")) {
+    throw new Error(`TEST_DATABASE_URL tem que ser local e terminar em _test (veio ${url.hostname}/${name})`);
+  }
+  return raw;
+}

@@ -73,6 +73,8 @@ beforeEach(async () => {
       syncedAt: new Date(),
       // A lifter whose first diary is written; the first login has its own tests.
       diaryReadyAt: new Date(),
+      // Zone already saved, so adoptZone leaves the days these tests set alone (it has its own tests).
+      timeZone: "UTC",
     })
     .returning({ id: lifters.id });
   lifterId = l.id;
@@ -188,20 +190,20 @@ describe("logado: o diário por dia", () => {
     expect(m.match(/Share<\/span><\/button>/g)).toHaveLength(3);
   });
 
-  it("no máximo 3 notas no dia, a do treino primeiro; o recado compartilha como nota", async () => {
+  it("QA 53: um dia de antes do limite com 4 notas mostra todas, a do treino primeiro; o recado compartilha como nota", async () => {
     await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: { ...bare, title: "Chest Day" } });
     for (const t of ["Note A.", "Note B.", "Note C."]) await entry({ kind: "note", text: t, day: day(0), readAt: read });
     await entry({ text: "Workout page.", workoutId: "w1", day: day(0), readAt: read });
     const m = main(await render());
     expect(m.indexOf("Workout page.")).toBeLessThan(m.indexOf("Note A."));
     expect(m).toContain("Note B.");
-    expect(m).not.toContain("Note C.");
+    expect(m).toContain("Note C.");
     expect(m).toMatch(/Chest Day ·\u00a0\d+:\d\d\u00a0[AP]M/);
     expect(m).toMatch(/Left in your locker ·\u00a0\d+:\d\d\u00a0[AP]M/);
     expect(m).toContain(">Send this note</h2>");
     expect(m).toContain(">Send this page</h2>");
     // Every note opens on its own page.
-    expect(m.match(/<a class="sub" href="\/entries\/[0-9a-f-]{36}">/g)).toHaveLength(3);
+    expect(m.match(/<a class="sub" href="\/entries\/[0-9a-f-]{36}">/g)).toHaveLength(4);
   });
 
   it("não lidas: fita \"new\", o leitor de tela ouve \"unread\", o sino conta e lista; lidas não", async () => {

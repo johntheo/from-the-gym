@@ -53,10 +53,20 @@ pnpm db:migrate
 pnpm dev                              # http://localhost:3000/health → {"ok":true,"db":"ok"}
 ```
 
+**Testes usam outro banco.** Eles gravam e apagam linhas (a retenção apaga contas com token recusado), então só rodam no
+`TEST_DATABASE_URL`, que tem que ser local e terminar em `_test`. Sem ele, ou com o banco de dev, o `pnpm test` recusa rodar.
+
+```sh
+createdb fromthegym_test
+echo 'TEST_DATABASE_URL=postgres://localhost:5432/fromthegym_test' >> .env
+DATABASE_URL=postgres://localhost:5432/fromthegym_test pnpm db:migrate
+pnpm test
+```
+
 | Script | O que faz |
 | --- | --- |
 | `pnpm dev` | Sobe o app em `localhost:3000` |
-| `pnpm test` | Testes (Vitest); os de banco usam o `DATABASE_URL` |
+| `pnpm test` | Testes (Vitest), só no `TEST_DATABASE_URL` (local, `*_test`) |
 | `pnpm lint` / `pnpm typecheck` | ESLint e TypeScript |
 | `pnpm db:generate` | Gera migration a partir de `src/db/schema.ts` (commite a pasta `drizzle/`) |
 | `pnpm db:migrate` | Aplica as migrations no `DATABASE_URL` |

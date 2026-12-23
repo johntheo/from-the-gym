@@ -8,7 +8,7 @@ vi.mock("react", async (orig) => ({ ...(await orig<typeof import("react")>()), u
 const classes = new Set<string>();
 vi.stubGlobal("document", {
   cookie: "tz=UTC; ftg_v=a",
-  documentElement: { classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)), remove: (c: string) => classes.delete(c) } },
+  documentElement: { dataset: {}, classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)), remove: (c: string) => classes.delete(c) } },
 });
 
 it("a render seen for the first time doesn't refresh; showing it again refreshes in the background", () => {
@@ -27,4 +27,21 @@ it("QA 50: a page from before an erase or disconnect (ftg_v changed) is hidden a
   expect(refresh).toHaveBeenCalledOnce();
   Revalidate({ stamp: "new", version: "a" }); // the fresh render
   expect(classes.has("stale")).toBe(false);
+});
+
+it("QA 50: Back to the home after an erase in another tab hides it on popstate, before the cached page paints", async () => {
+  const { STALE_SCRIPT } = await import("@/lib/session");
+  let onPop = () => {};
+  const html = { dataset: { v: "a" } as Record<string, string>, classList: { add: (c: string) => classes.add(c) } };
+  const run = (cookie: string, pathname: string) => {
+    classes.clear();
+    new Function("addEventListener", "document", "location", STALE_SCRIPT)((_: string, fn: () => void) => (onPop = fn), { cookie, documentElement: html }, { pathname });
+    onPop();
+    return classes.has("stale");
+  };
+  expect(run("tz=UTC; ftg_v=a", "/")).toBe(false); // same data
+  expect(run("tz=UTC; ftg_v=b", "/")).toBe(true); // erased in another tab
+  expect(run("tz=UTC; ftg_v=b", "/privacy")).toBe(false); // only the home has <Revalidate> to show it again
+  html.dataset = {};
+  expect(run("ftg_v=b", "/")).toBe(false); // no home rendered in this tab yet
 });

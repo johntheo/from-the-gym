@@ -26,7 +26,7 @@ export type DiaryDay = Awaited<ReturnType<typeof diaryFeed>>["days"][number];
 export const FEED_DAYS = 30;
 
 /**
- * The lifter's diary by day (src/lib/days.ts): the newest `days` days that have notes, at most MAX_PER_DAY notes each.
+ * The lifter's diary by day (src/lib/days.ts): the newest `days` days that have notes, all of each.
  * Days with notes, not calendar days: a lifter whose last workouts are months old still sees them. `more`: older days exist.
  */
 export async function diaryFeed(lifterId: string, days = FEED_DAYS) {

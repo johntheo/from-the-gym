@@ -8,7 +8,7 @@ import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { daysLeft } from "@/lib/retention";
 import { SESSION_COOKIE, VERSION_COOKIE, verifySession } from "@/lib/session";
-import { lifterZone } from "@/lib/entry";
+import { adoptZone, lifterZone } from "@/lib/entry";
 import { deliver, openDeliveries, retryDelivery, WRITING_MS } from "@/lib/deliveries";
 import { claimFirstDiary, FIRST_DIARY_MS, firstDiaryPlan, writeFirstDiary } from "@/lib/first-diary";
 import { dayHeading, dayKey } from "@/lib/days";
@@ -46,8 +46,12 @@ async function Connection({ searchParams }: { searchParams: Params }) {
 
   const connect = <ConnectHevy source="home" />;
   if (!lifter) {
+    // <Revalidate>'s stamp is random: only in the real request, never in a prerender.
+    await connection();
     return (
       <>
+        {/* Logged out too: after a disconnect it's the fresh home that shows the page STALE_SCRIPT hid. */}
+        <Revalidate stamp={crypto.randomUUID()} version={jar.get(VERSION_COOKIE)?.value ?? ""} />
         <AppBar menu={<OutMenu />} menuTitle="From the Gym" />
         <main className="stack">
           <h1 className="sr-only">From the Gym</h1>
@@ -98,8 +102,11 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   }
   const tokenFailed = !!lifter.tokenFailedAt || syncError instanceof TokenRejected;
   const cookieZone = jar.get(TZ_COOKIE)?.value;
-  // Saves a real zone only (validZone falls back to UTC): pages written without a request (webhook) use it.
-  after(() => markSeen(lifter.id, cookieZone && validZone(cookieZone) === cookieZone ? cookieZone : undefined).catch((err) => console.error("markSeen falhou", err)));
+  // A real zone only (validZone falls back to UTC): pages written without a request (webhook) use it.
+  const realZone = cookieZone && validZone(cookieZone) === cookieZone ? cookieZone : undefined;
+  // Before the feed reads the days: a lifter with no zone yet gets their notes on their own days on this visit.
+  if (realZone) await adoptZone(lifter.id, realZone);
+  after(() => markSeen(lifter.id, realZone).catch((err) => console.error("markSeen falhou", err)));
   const timeZone = await lifterZone(lifter.id, cookieZone);
 
   // First login: the first diary is written in the background. The first visit starts it; after it died (FIRST_DIARY_MS),

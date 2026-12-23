@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { entries, lifters, pushSubscriptions } from "@/db/schema";
+import { entries, lifters, pushSubscriptions, workouts } from "@/db/schema";
 import { verifySession } from "@/lib/session";
 import { validZone } from "@/lib/zone";
 
@@ -16,6 +16,24 @@ const pushZone = (lifterId: string) =>
 export async function lifterZone(lifterId: string, cookieZone?: string): Promise<string> {
   const [row] = await db.select({ zone: pushZone(lifterId), saved: lifters.timeZone }).from(lifters).where(eq(lifters.id, lifterId));
   return validZone(row?.zone, cookieZone, row?.saved);
+}
+
+/**
+ * The first visit with the browser's zone (tz cookie) of a lifter with no zone saved and no push: saves it, and moves
+ * their notes to their days in it (the 0010 migration dated them in UTC; a page written with no zone known did too).
+ * One statement, so a second visit at once finds the zone saved and does nothing. Later visits: markSeen keeps it fresh.
+ */
+export async function adoptZone(lifterId: string, zone: string): Promise<void> {
+  await db.execute(sql`
+    with l as (
+      update ${lifters} set time_zone = ${zone}
+      where id = ${lifterId} and time_zone is null and not exists (select 1 from ${pushSubscriptions} p where p.lifter_id = ${lifterId})
+      returning id
+    )
+    update ${entries} e set day = (
+      coalesce((select w.start_time from ${workouts} w where w.lifter_id = e.lifter_id and w.id = e.workout_id), e.created_at) at time zone ${zone}
+    )::date
+    from l where e.lifter_id = l.id`);
 }
 
 /**

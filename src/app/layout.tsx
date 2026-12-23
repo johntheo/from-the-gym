@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Reenie_Beanie, Special_Elite } from "next/font/google";
+import { STALE_SCRIPT } from "@/lib/session";
 import { TZ_SCRIPT } from "@/lib/zone";
 import { Analytics } from "./analytics";
 import "./globals.css";
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {/* The browser's time zone, so dates match the lifter's day without push (src/lib/zone). */}
         <script dangerouslySetInnerHTML={{ __html: TZ_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: STALE_SCRIPT }} />
         {children}
         {/* Vercel Web Analytics: sem cookies, sem ID persistente. Fora da Vercel não envia nada. */}
         <Analytics />

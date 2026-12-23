@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { register } from "@/instrumentation";
-import { databaseUrl, migrationUrl } from "./env";
+import { databaseUrl, migrationUrl, testDatabaseUrl } from "./env";
 import { authorizeUrl } from "./hevy-oauth";
 import { signSession } from "./session";
 
@@ -41,4 +41,12 @@ it("boot aceita só FTG_DATABASE_URL (integração Neon) e reclama quando nenhum
   expect(() => register()).toThrow("DATABASE_URL");
   vi.stubEnv("FTG_DATABASE_URL", "postgres://neon");
   expect(() => register()).not.toThrow(/DATABASE_URL/);
+});
+
+it("os testes só rodam num banco local terminado em _test: nunca no de dev nem num remoto", () => {
+  expect(() => testDatabaseUrl({})).toThrow(/TEST_DATABASE_URL/);
+  expect(() => testDatabaseUrl({ TEST_DATABASE_URL: "postgres://localhost:5432/fromthegym" })).toThrow(/_test/);
+  expect(() => testDatabaseUrl({ TEST_DATABASE_URL: "postgres://u:p@ep-x.neon.tech/fromthegym_test" })).toThrow(/local/);
+  expect(testDatabaseUrl({ TEST_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/fromthegym_test" })).toContain("fromthegym_test");
+  expect(testDatabaseUrl({ TEST_DATABASE_URL: "postgres://127.0.0.1/x_test" })).toContain("x_test");
 });

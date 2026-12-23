@@ -16,3 +16,12 @@ it("ligado: sem aria-disabled", () => {
   const html = renderToStaticMarkup(<AttachToHevy entryId="e1" off={null} />);
   expect(/<button[^>]*>/.exec(html)![0]).not.toContain("aria-disabled");
 });
+
+it("já na Hevy (estado salvo): link para o treino no site da Hevy, que abre o app no celular", () => {
+  const html = renderToStaticMarkup(<AttachToHevy entryId="e1" off="This page is already on your Hevy workout." added workoutId="b459cba5-cd6d-463c-abd6-54f8eafcadcb" />);
+  expect(html).toMatch(/<a [^>]*href="https:\/\/hevy\.com\/workout\/b459cba5-cd6d-463c-abd6-54f8eafcadcb"[^>]*>Open in Hevy<\/a>/);
+});
+
+it("desligado por outro motivo (sem treino, ou só cheio): sem link", () => {
+  expect(renderToStaticMarkup(<AttachToHevy entryId="e1" off="That workout's full." workoutId="w1" />)).not.toContain("Open in Hevy");
+});

@@ -66,7 +66,8 @@
 
 .downloads {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Two side by side; one per row when they don't fit (160 px). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
   gap: var(--space-3);
 }
 

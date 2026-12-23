@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AttachToHevy } from "./attach-to-hevy";
 import type { CardFormat } from "./card";
@@ -72,6 +73,7 @@ export function CardActions({ entryId, attachToHevy, caption }: { entryId: strin
 
   async function share() {
     if (!file) return;
+    track("share_story");
     setStatus("");
     if (!canShare) {
       // No file sharing here (most desktops): save it, and say what to do next.
@@ -109,7 +111,7 @@ export function CardActions({ entryId, attachToHevy, caption }: { entryId: strin
       <h3 className={styles.label}>Download</h3>
       <div className={styles.downloads}>
         {DOWNLOADS.map(([format, label]) => (
-          <a key={format} className={styles.download} href={url(format)} download={name(format)}>
+          <a key={format} className={styles.download} href={url(format)} download={name(format)} onClick={() => track("card_download", { format })}>
             <DownloadIcon />
             {label}
           </a>

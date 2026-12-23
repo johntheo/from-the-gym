@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
@@ -123,10 +124,13 @@ export function TextsSwitch() {
     setBusy(true);
     setError("");
     try {
-      if (on) await stopTexts();
-      else {
+      if (on) {
+        await stopTexts();
+        track("notes_disabled");
+      } else {
         const no = await startTexts();
         if (no) setPush(no);
+        else track("notes_enabled");
       }
     } catch {
       setError(on ? "Your gym didn't hear you. Try again." : "Your gym couldn't get your number. Try again.");

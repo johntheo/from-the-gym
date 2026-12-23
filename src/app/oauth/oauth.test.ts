@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { eq, like } from "drizzle-orm";
 import { NextRequest } from "next/server";
+import { track } from "@vercel/analytics/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { lifters } from "@/db/schema";
@@ -15,6 +16,8 @@ vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
   connection: async () => {},
 }));
+
+vi.mock("@vercel/analytics/server", () => ({ track: vi.fn(async () => {}) }));
 
 const BASE = "http://localhost:3000";
 const HEVY_USER = `test-${randomBytes(4).toString("hex")}`;
@@ -73,6 +76,7 @@ beforeEach(() => {
   vi.stubEnv("SESSION_SECRET", "session-secret-de-teste");
   vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
   hevy = fakeHevy();
+  vi.mocked(track).mockClear();
   vi.stubGlobal("fetch", hevy.fetchMock);
 });
 
@@ -227,6 +231,36 @@ describe("disconnect", () => {
     const id = verifySession(session)!;
     await disconnect(req("/oauth/disconnect", { [SESSION_COOKIE]: `${id}.forjado` }, "POST"));
     expect(await row()).toBeDefined();
+  });
+});
+
+describe("analytics (Vercel Web Analytics)", () => {
+  const events = () => vi.mocked(track).mock.calls.map(([name, props]) => [name, props]);
+
+  it("conectar manda hevy_connected sem propriedades, e o cookie de sessão não vai junto", async () => {
+    await connectFlow();
+    expect(events()).toEqual([["hevy_connected", undefined]]);
+    expect(JSON.stringify(vi.mocked(track).mock.calls[0][2])).not.toMatch(/cookie|session|oauth_state/i);
+  });
+
+  it("falhas mandam hevy_connect_failed só com o motivo", async () => {
+    await callback(req("/oauth/callback?code=good-code&state=a", { [STATE_COOKIE]: "b" }));
+    await callback(req("/oauth/callback?error=access_denied&state=s", { [STATE_COOKIE]: "s" }));
+    await callback(req("/oauth/callback?code=used&state=s", { [STATE_COOKIE]: "s" }));
+    expect(events()).toEqual([
+      ["hevy_connect_failed", { reason: "state" }],
+      ["hevy_connect_failed", { reason: "denied" }],
+      ["hevy_connect_failed", { reason: "hevy" }],
+    ]);
+  });
+
+  it("disconnect manda hevy_disconnect; com cookie forjado, nada", async () => {
+    const { session } = await connectFlow();
+    vi.mocked(track).mockClear();
+    await disconnect(req("/oauth/disconnect", { [SESSION_COOKIE]: `${session}x` }, "POST"));
+    expect(events()).toEqual([]);
+    await disconnect(req("/oauth/disconnect", { [SESSION_COOKIE]: session! }, "POST"));
+    expect(events()).toEqual([["hevy_disconnect", undefined]]);
   });
 });
 

@@ -45,8 +45,13 @@ export default function Privacy() {
           stays there under Hevy&rsquo;s rules, even if you delete From the Gym. You can remove it in Hevy.
         </li>
         <li>
-          <strong>Hosting:</strong> the app runs on Vercel and the data lives in a Neon database. Vercel Web Analytics
-          counts page visits without cookies and without tracking you across sites.
+          <strong>Hosting:</strong> the app runs on Vercel and the data lives in a Neon database.
+        </li>
+        <li>
+          <strong>Analytics:</strong> we use Vercel Web Analytics. It sets no cookies, doesn&rsquo;t follow you across
+          sites, and only shows us totals, like how many pages were shared. It counts page visits and a few taps (Connect,
+          Share, Download, Add to Hevy, texts on or off, Erase and Disconnect). Those counts never carry your name, your
+          Hevy username, your workouts or anything the diary wrote.
         </li>
       </ul>
 

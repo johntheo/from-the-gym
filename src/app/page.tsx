@@ -8,6 +8,7 @@ import { daysLeft } from "@/lib/retention";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { ensureLogbook, exampleLogbook, recados } from "@/logbook/logbook";
 import { AppBar, MenuLink, OutMenu } from "./app-bar";
+import { ConnectHevy } from "./connect-hevy";
 import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
 import { ErrorNote, ExampleStack, HevyAlert, LoadingStack, Logbook, LooseNote } from "./logbook-view";
@@ -29,11 +30,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   const params = await searchParams;
   const error = ERRORS[params.error ?? ""];
 
-  const connect = (
-    <a className="tape" href="/oauth/connect">
-      Connect Hevy
-    </a>
-  );
+  const connect = <ConnectHevy />;
   if (!lifter) {
     return (
       <>

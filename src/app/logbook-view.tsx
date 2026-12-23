@@ -52,7 +52,7 @@ function Bilhete({ stamp, ...slip }: Slip & { stamp?: string }) {
       <SlipBody {...slip} />
       {slip.id && slip.createdAt && (
         <div className="slip-foot">
-          <Sheet title="Send this page" label={`Share ${name}'s page`} buttonClass="share-link" button={<><PlaneIcon /><span>Share</span></>} lazy>
+          <Sheet title="Send this page" label={`Share ${name}'s page`} buttonClass="share-link" button={<><PlaneIcon /><span>Share</span></>} lazy event="share_open">
             <CardActions entryId={slip.id} caption={`${name} · ${slip.sub ?? dayLabel(slip.createdAt)}`} />
           </Sheet>
         </div>

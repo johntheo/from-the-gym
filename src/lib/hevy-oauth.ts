@@ -116,7 +116,7 @@ export async function markSeen(lifterId: string): Promise<void> {
 
 export async function getLifter(lifterId: string) {
   const [l] = await db
-    .select({ id: lifters.id, username: lifters.username, syncedAt: lifters.syncedAt, tokenFailedAt: lifters.tokenFailedAt })
+    .select({ id: lifters.id, username: lifters.username, syncedAt: lifters.syncedAt, tokenFailedAt: lifters.tokenFailedAt, lastSeenAt: lifters.lastSeenAt })
     .from(lifters)
     .where(eq(lifters.id, lifterId));
   return l ?? null;

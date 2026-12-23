@@ -33,7 +33,7 @@ export const withDeadline = (llm: Llm, deadline: number): Llm => (prompt) => {
 
 const logbookEntries = (lifterId: string) =>
   db
-    .select({ id: entries.id, character: entries.character, role: entries.role, text: entries.text })
+    .select({ id: entries.id, character: entries.character, role: entries.role, text: entries.text, createdAt: entries.createdAt })
     .from(entries)
     // Diary pages from the webhook carry their workoutId; a page that lands before the first visit isn't the Logbook.
     .where(and(eq(entries.lifterId, lifterId), eq(entries.kind, "entry"), isNull(entries.workoutId)))

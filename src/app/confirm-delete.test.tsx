@@ -29,11 +29,13 @@ describe("Esc", () => {
     const summary = { focused: false, focus() { this.focused = true; } };
     return { open, summary, querySelector: () => summary };
   };
-  it("fecha a confirmação aberta e devolve o foco ao summary", () => {
+  it("fecha a confirmação aberta e devolve o foco ao summary; o Esc não fecha também o menu em volta", () => {
     const d = details(true);
-    closeOnEscape({ key: "Escape", currentTarget: d } as never);
+    const e = { key: "Escape", currentTarget: d, prevented: false, preventDefault() { this.prevented = true; } };
+    closeOnEscape(e as never);
     expect(d.open).toBe(false);
     expect(d.summary.focused).toBe(true);
+    expect(e.prevented).toBe(true);
   });
   it("outras teclas, ou fechada, não mexem", () => {
     const d = details(true);

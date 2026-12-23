@@ -1,11 +1,17 @@
 import Link from "next/link";
+import { CardActions, PlaneIcon } from "@/cards/card-actions";
 import { CAST, characterSvg, type CharacterId, type Role } from "@/cast/art";
 import { FEW_WORKOUTS } from "@/cast/casting";
 import type { ReactNode } from "react";
+import { Sheet } from "./sheet";
 
-type Slip = { id?: string; character: string; role: string; text: string };
+/** `sub`: the line under the name; a saved page shows its date there. */
+type Slip = { id?: string; character: string; role: string; text: string; createdAt?: Date; sub?: string };
 
 export const nameOf = (id: string) => CAST.find((c) => c.id === id)?.name ?? id;
+
+// Same UTC date as the card (src/cards/card.tsx), short: "Mon, Nov 30".
+export const dayLabel = (d: Date) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 // shortcut: circles the first standalone number (skips ordinals like "19th"), usually the fact's number; store the number with the entry if the LLM keeps leading with dates.
 function Circled({ text }: { text: string }) {
@@ -21,11 +27,15 @@ function Circled({ text }: { text: string }) {
 }
 
 /** The character's doodle (our own rough.js SVG, no user input), who wrote it, and the entry. */
-function SlipBody({ character, role, text }: Slip) {
+function SlipBody({ character, role, text, createdAt, sub }: Slip) {
+  const line = sub ?? (createdAt && dayLabel(createdAt));
   return (
     <>
       <span aria-hidden dangerouslySetInnerHTML={{ __html: characterSvg(character as CharacterId, role as Role) }} />
-      <p className="who">{nameOf(character)}</p>
+      <p className="who">
+        {nameOf(character)}
+        {line && <span className="sub">{line}</span>}
+      </p>
       <p className="text">
         <Circled text={text} />
       </p>
@@ -33,16 +43,19 @@ function SlipBody({ character, role, text }: Slip) {
   );
 }
 
-/** One bilhete pinned to the Logbook board. A saved entry (with id) links to its page, where the card is downloaded and shared. */
-function Bilhete(slip: Slip) {
+/** One bilhete in the stack. A saved page (with id and date) gets Share, which opens its share sheet. */
+function Bilhete({ stamp, ...slip }: Slip & { stamp?: string }) {
+  const name = nameOf(slip.character);
   return (
     <li className="slip">
-      {slip.id ? (
-        <Link className="slip-link" href={`/entries/${slip.id}`}>
-          <SlipBody {...slip} />
-        </Link>
-      ) : (
-        <SlipBody {...slip} />
+      {stamp && <p className="tape stamp">{stamp}</p>}
+      <SlipBody {...slip} />
+      {slip.id && slip.createdAt && (
+        <div className="slip-foot">
+          <Sheet title="Send this page" label={`Share ${name}'s page`} buttonClass="share-link" button={<><PlaneIcon /><span>Share</span></>} lazy>
+            <CardActions entryId={slip.id} caption={`${name} · ${dayLabel(slip.createdAt)}`} />
+          </Sheet>
+        </div>
       )}
     </li>
   );
@@ -96,36 +109,67 @@ export function ErrorNote({ id, title, text, children }: { id: string; title: st
 }
 
 /** The Locker speaks for the app in the loading state and the client error boundary (inserted live, so role="alert" is announced). */
-export function LockerNote({ text, role, alert }: { text: string; role: Role; alert?: boolean }) {
+export function LockerNote({ text, role, sub, alert }: { text: string; role: Role; sub?: string; alert?: boolean }) {
   return (
-    <div className="board" role={alert ? "alert" : "status"}>
+    <div role={alert ? "alert" : "status"}>
       <ul className="slips">
-        <Bilhete character="the-locker" role={role} text={text} />
+        <Bilhete character="the-locker" role={role} text={text} sub={sub} />
       </ul>
     </div>
   );
 }
 
-/** The Logbook on the locker green. 0 workouts: the joke about nothing; 1–3: the few bilhetes plus a nudge. */
+/** Loading: The Locker reads, and two dashed outlines hold the place of the bilhetes to come. */
+export function LoadingStack() {
+  return (
+    <>
+      <LockerNote role="noir" sub="Reading…" text="Your gym is reading your logbook. Every set. Every skipped Monday." />
+      <div className="ghost" aria-hidden />
+      <div className="ghost" aria-hidden />
+    </>
+  );
+}
+
+/** Logged out: the example diary as bilhetes. The first one carries the stamp; `after` goes right under it (copy and Connect). */
+export function ExampleStack({ entries, after }: { entries: Slip[]; after?: ReactNode }) {
+  const [first, ...rest] = entries.map((e) => ({ ...e, sub: "From an example diary" }));
+  return (
+    <>
+      <ul className="slips">{first && <Bilhete {...first} stamp="Example, not real data" />}</ul>
+      {after}
+      <ul className="slips">
+        {rest.map((e, i) => (
+          <Bilhete key={i} {...e} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** The Logbook: bilhetes stacked on the locker green. 0 workouts: the joke about nothing; 1–3: the few bilhetes plus a nudge. */
 export function Logbook({ entries, workoutCount }: { entries: Slip[]; workoutCount: number }) {
   if (!workoutCount) {
     return (
-      <section className="board" aria-labelledby="logbook">
-        <h2 id="logbook">Your gym has nothing to say. Yet.</h2>
+      <section aria-labelledby="logbook">
+        <h2 id="logbook" className="sr-only">Your gym has nothing to say. Yet.</h2>
         <ul className="slips">
           <Bilhete
             character="the-locker"
             role="forgotten"
+            sub="Waiting"
             text="0 workouts. I've kept your locker clean for nothing. The bench asked about you. I said you were busy."
           />
         </ul>
-        <p className="after">Log one workout. We&rsquo;ll be watching.</p>
+        <p className="after">Log one workout in Hevy. We&rsquo;ll be watching.</p>
+        <p className="after">
+          <Link href="/example">Read an example diary</Link>
+        </p>
       </section>
     );
   }
   return (
-    <section className="board" aria-labelledby="logbook">
-      <h2 id="logbook">{entries.length ? "Your gym kept notes on you." : "Your gym is still taking notes."}</h2>
+    <section aria-label="Your Logbook">
+      {!entries.length && <p className="after">Your gym is still taking notes.</p>}
       <ul className="slips">
         {entries.map((e, i) => (
           <Bilhete key={e.id ?? i} {...e} />
@@ -133,5 +177,16 @@ export function Logbook({ entries, workoutCount }: { entries: Slip[]; workoutCou
       </ul>
       {workoutCount <= FEW_WORKOUTS && <p className="after">The more you train, the more they&rsquo;ll talk.</p>}
     </section>
+  );
+}
+
+/** Recados (notes) as bilhetes, newest first. A recado has no page or card, so no Share. */
+export function NoteStack({ notes }: { notes: { id: string; character: string; text: string; createdAt: Date }[] }) {
+  return (
+    <ul className="slips">
+      {notes.map((n) => (
+        <Bilhete key={n.id} character={n.character} role="needy" text={n.text} sub={dayLabel(n.createdAt)} />
+      ))}
+    </ul>
   );
 }

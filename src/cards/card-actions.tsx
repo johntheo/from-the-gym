@@ -1,18 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AttachToHevy } from "./attach-to-hevy";
 import type { CardFormat } from "./card";
 import styles from "./card-actions.module.css";
 
 const DOWNLOADS: [CardFormat, string][] = [
-  ["1x1", "For Hevy (square)"],
-  ["9x16", "For Stories"],
+  ["9x16", "Story 9:16"],
+  ["1x1", "Square 1:1"],
 ];
+
+/** The paper plane: Share, on each bilhete and in the sheet. */
+export const PlaneIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+    <path d="M21 3L3 10.5l7 2.5 2.5 7L21 3zM10 13l11-10" />
+  </svg>
+);
+const DownloadIcon = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </svg>
+);
 const SHARED: CardFormat = "9x16";
 
-/** Share (Web Share API, the Stories card) plus downloads, for one saved entry, on its page (/entries/:id, linked from each Logbook bilhete), plus "Add to my Hevy workout". */
-export function CardActions({ entryId, attachToHevy }: { entryId: string; attachToHevy?: { off: string | null; added: boolean } }) {
+/**
+ * Share to Story (Web Share API with the 9:16 card; a download where files can't be shared), the two downloads and,
+ * on a page from one workout, "Add to my Hevy workout". In each bilhete's share sheet and on /entries/:id.
+ * `caption` adds the 9:16 preview with a line about the page.
+ */
+export function CardActions({ entryId, attachToHevy, caption }: { entryId: string; attachToHevy?: { off: string | null; added: boolean }; caption?: ReactNode }) {
   const url = (format: CardFormat) => `/entries/${entryId}/card/${format}`;
   const name = (format: CardFormat) => `from-the-gym-${format}.png`;
   const [file, setFile] = useState<File | null>(null);
@@ -36,6 +52,10 @@ export function CardActions({ entryId, attachToHevy }: { entryId: string; attach
     // eslint-disable-next-line react-hooks/exhaustive-deps -- url/name only depend on entryId
   }, [entryId]);
 
+  const hasCaption = !!caption;
+  const preview = useMemo(() => (file && hasCaption ? URL.createObjectURL(file) : ""), [file, hasCaption]);
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
   const canShare = !!file && !!navigator.canShare?.({ files: [file] });
   const busy = !file && !failed;
 
@@ -58,20 +78,38 @@ export function CardActions({ entryId, attachToHevy }: { entryId: string; attach
 
   return (
     <div className={styles.actions}>
+      {caption && (
+        <div className={styles.preview}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the card we already fetched */}
+          {preview ? <img src={preview} width={1080} height={1920} alt="" /> : <span className={styles.thumb} aria-hidden />}
+          <p>
+            {caption}
+            <span className={styles.sub}>Story card, 9:16. Your phone picks where it goes.</span>
+          </p>
+        </div>
+      )}
       <button type="button" className={styles.share} onClick={share} disabled={!file} aria-busy={busy}>
-        {busy ? "Folding the page…" : failed ? "Share" : canShare ? "Share" : "Save to share"}
+        <PlaneIcon />
+        {busy ? "Folding the page…" : "Share to Story"}
       </button>
-      <div className={styles.downloads}>
-        {DOWNLOADS.map(([format, label]) => (
-          <a key={format} className={styles.download} href={url(format)} download={name(format)}>
-            Download · {label}
-          </a>
-        ))}
-      </div>
       <p role="status" className={styles.status}>
         {failed ? "Couldn't fold that page. Try a download." : status}
       </p>
-      {attachToHevy && <AttachToHevy entryId={entryId} off={attachToHevy.off} added={attachToHevy.added} />}
+      <h3 className={styles.label}>Download</h3>
+      <div className={styles.downloads}>
+        {DOWNLOADS.map(([format, label]) => (
+          <a key={format} className={styles.download} href={url(format)} download={name(format)}>
+            <DownloadIcon />
+            {label}
+          </a>
+        ))}
+      </div>
+      {attachToHevy && (
+        <>
+          <h3 className={styles.label}>Hevy</h3>
+          <AttachToHevy entryId={entryId} off={attachToHevy.off} added={attachToHevy.added} />
+        </>
+      )}
     </div>
   );
 }

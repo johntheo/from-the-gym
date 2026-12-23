@@ -6,11 +6,12 @@ import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { daysLeft } from "@/lib/retention";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
-import { ensureLogbook, recados } from "@/logbook/logbook";
+import { ensureLogbook, exampleLogbook, recados } from "@/logbook/logbook";
+import { AppBar, MenuLink } from "./app-bar";
 import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
-import { ErrorNote, HevyAlert, LockerNote, Logbook, LooseNote, nameOf } from "./logbook-view";
-import { RecadoButtons, StopTextsItem } from "./recado-buttons";
+import { ErrorNote, ExampleStack, HevyAlert, LoadingStack, Logbook, LooseNote } from "./logbook-view";
+import { TextsSwitch } from "./recado-buttons";
 
 const ERRORS: Record<string, string> = {
   denied: "You didn't connect Hevy. Nothing was saved.",
@@ -20,19 +21,19 @@ const ERRORS: Record<string, string> = {
 
 type Params = Promise<{ error?: string; erased?: string }>;
 
-const RECADOS_SHOWN = 5;
 const TOKEN_WAIT_MS = 1_500;
 
-type Recado = { id: string; character: string; text: string };
-const recadoList = (rs: Recado[]) => (
-  <ul className="recados">
-    {rs.map((r) => (
-      <li key={r.id}>
-        <span className="text">{r.text}</span>
-        <span className="who">{nameOf(r.character)}</span>
-      </li>
-    ))}
-  </ul>
+/** Logged out, the menu: the way in, the example and Privacy. */
+const OutMenu = () => (
+  <>
+    <nav aria-label="From the Gym">
+      <MenuLink plain href="/oauth/connect" title="Connect Hevy" sub="Read-only. We never change your workouts unless you ask." />
+      <MenuLink href="/example" title="Read an example diary" />
+      <MenuLink href="/privacy" title="Privacy" />
+    </nav>
+    {/* Text only, no Hevy logo (Developer Terms). Shown in the app, never on the cards. */}
+    <p className="muted fine">Works with Hevy. Not made by Hevy.</p>
+  </>
 );
 
 async function Connection({ searchParams }: { searchParams: Params }) {
@@ -49,16 +50,27 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   if (!lifter) {
     return (
       <>
-        {error ? (
-          <ErrorNote id="oauth-error" title="NOT CONNECTED" text={error}>
-            {connect}
-          </ErrorNote>
-        ) : (
-          <p>{connect}</p>
-        )}
-        <p>
-          Not ready? <Link href="/example">Read an example diary</Link>.
-        </p>
+        <AppBar menu={<OutMenu />} menuTitle="From the Gym" />
+        <main className="stack">
+          <h1 className="sr-only">From the Gym</h1>
+          {error && (
+            <ErrorNote id="oauth-error" title="NOT CONNECTED" text={error}>
+              {connect}
+            </ErrorNote>
+          )}
+          <ExampleStack
+            entries={exampleLogbook()}
+            after={
+              <div className="lede">
+                <p>Your gym equipment reads your Hevy workouts and writes you notes like this one.</p>
+                {!error && <p>{connect}</p>}
+                <p>
+                  <Link href="/example">Read a whole example diary</Link>
+                </p>
+              </div>
+            }
+          />
+        </main>
       </>
     );
   }
@@ -87,67 +99,25 @@ async function Connection({ searchParams }: { searchParams: Params }) {
     if (syncError && !(syncError instanceof TokenRejected) && (await getLifter(lifter.id))?.syncedAt) syncError = null;
   }
   const tokenFailed = !!lifter.tokenFailedAt || syncError instanceof TokenRejected;
+  // Read before markSeen moves lastSeenAt: notes left since the last visit are new.
   after(() => markSeen(lifter.id).catch((err) => console.error("markSeen falhou", err)));
   const [logbook, inbox] = await Promise.all([ensureLogbook(lifter.id), recados(lifter.id)]);
 
-  return (
+  const newNotes = inbox.filter((r) => r.createdAt > lifter.lastSeenAt).length;
+
+  const menu = (
     <>
-      {tokenFailed ? (
-        <HevyAlert daysLeft={daysLeft(lifter.tokenFailedAt)} />
-      ) : (
-        syncError && (
-          // Loading / again reruns the first sync (synced_at is still null). A plain <a>, not Link: a full reload,
-          // so a double tap can't show the client router's stale answer (QA 28).
-          <ErrorNote id="sync-error" title="HEVY DIDN'T ANSWER" text="I couldn't read your Hevy. Not you, them. Try again in a minute.">
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full reload on purpose (QA 28) */}
-            <a className="tape" href="/">
-              Try again
-            </a>
-          </ErrorNote>
-        )
-      )}
-      {params.erased && (
-        <Erased>
-          <LooseNote
-            role="forgotten"
-            text={
-              tokenFailed
-                ? "Wiped clean. Reconnect Hevy and your next workout starts a new page."
-                : "Wiped clean. Hevy is still connected, so your next workout starts a new page."
-            }
-          />
-        </Erased>
-      )}
-      {/* Without the history, "0 workouts" would be a lie: the notes above say why. */}
-      {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} />}
-      {!logbook.workoutCount && (
-        <p>
-          Meanwhile, <Link href="/example">read an example diary</Link>.
-        </p>
-      )}
-
-      <h2 id="notes">Notes left for you</h2>
-      {logbook.entries.length > 0 && <RecadoButtons />}
-      {inbox.length ? (
-        <>
-          {recadoList(inbox.slice(0, RECADOS_SHOWN))}
-          {inbox.length > RECADOS_SHOWN && (
-            <details>
-              <summary>Older notes ({inbox.length - RECADOS_SHOWN})</summary>
-              {recadoList(inbox.slice(RECADOS_SHOWN))}
-            </details>
-          )}
-        </>
-      ) : (
-        <p className="muted">No notes yet. When your gym misses you, it&rsquo;ll leave one here.</p>
-      )}
-
-      <h2>Your data</h2>
-      <p className="account">
-        {tokenFailed ? `Hevy stopped answering for ${lifter.username}.` : `Connected to Hevy as ${lifter.username}.`}
+      <MenuLink href="/notes" title="Notes left for you" sub={inbox.length ? "What your gym said while you were away." : "None yet. When your gym misses you, it'll leave one."} badge={newNotes ? `${newNotes} new` : undefined} />
+      <TextsSwitch />
+      <h3 className="menu-label">Your data</h3>
+      <p className="row account">
+        <span className="row-text">
+          <span className="row-title">{tokenFailed ? `Hevy stopped answering for ${lifter.username}.` : `Connected to Hevy as ${lifter.username}.`}</span>
+          <span className="row-sub">We read your workouts. We never change them unless you tap &ldquo;Add to Hevy&rdquo;.</span>
+        </span>
       </p>
+      <MenuLink href="/privacy" title="Privacy" />
       <ul className="data">
-        <StopTextsItem />
         <li>
           <ConfirmDelete
             action="/erase"
@@ -167,19 +137,57 @@ async function Connection({ searchParams }: { searchParams: Params }) {
           <p className="muted">Deletes everything we keep and disconnects Hevy.</p>
         </li>
       </ul>
+      {/* Text only, no Hevy logo (Developer Terms). Shown in the app, never on the cards. */}
+      <p className="muted fine">Works with Hevy. Both red buttons ask once more before deleting anything.</p>
+    </>
+  );
+
+  return (
+    <>
+      <AppBar menu={menu} newNotes={newNotes} />
+      <main className="stack">
+        <h1 className="sr-only">From the Gym</h1>
+        {tokenFailed ? (
+          <HevyAlert daysLeft={daysLeft(lifter.tokenFailedAt)} />
+        ) : (
+          !!syncError && (
+            // Loading / again reruns the first sync (synced_at is still null). A plain <a>, not Link: a full reload,
+            // so a double tap can't show the client router's stale answer (QA 28).
+            <ErrorNote id="sync-error" title="HEVY DIDN'T ANSWER" text="I couldn't read your Hevy. Not you, them. Try again in a minute.">
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full reload on purpose (QA 28) */}
+              <a className="tape" href="/">
+                Try again
+              </a>
+            </ErrorNote>
+          )
+        )}
+        {params.erased && (
+          <Erased>
+            <LooseNote
+              role="forgotten"
+              text={
+                tokenFailed
+                  ? "Wiped clean. Reconnect Hevy and your next workout starts a new page."
+                  : "Wiped clean. Hevy is still connected, so your next workout starts a new page."
+              }
+            />
+          </Erased>
+        )}
+        {/* Without the history, "0 workouts" would be a lie: the notes above say why. */}
+        {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} />}
+      </main>
     </>
   );
 }
 
 export default function Home({ searchParams }: { searchParams: Params }) {
   return (
-    <main>
-      <h1>From the Gym</h1>
-      <p className="subtitle">Your gym keeps a diary about you.</p>
-      <Suspense
-        fallback={
-          <>
-            <LockerNote role="noir" text="Your gym is reading your logbook. Every set. Every skipped Monday." />
+    <Suspense
+      fallback={
+        <>
+          <AppBar />
+          <main className="stack">
+            <LoadingStack />
             {/* Streaming swaps this fallback with a script: without JS it never goes, so the way in is here. */}
             <noscript>
               <p>Your logbook needs JavaScript to open.</p>
@@ -189,16 +197,11 @@ export default function Home({ searchParams }: { searchParams: Params }) {
                 </a>
               </p>
             </noscript>
-          </>
-        }
-      >
-        <Connection searchParams={searchParams} />
-      </Suspense>
-      <footer>
-        {/* Text only, no Hevy logo (Developer Terms). Shown in the app, never on the cards. */}
-        <span>Works with Hevy</span>
-        <Link href="/privacy">Privacy</Link>
-      </footer>
-    </main>
+          </main>
+        </>
+      }
+    >
+      <Connection searchParams={searchParams} />
+    </Suspense>
   );
 }

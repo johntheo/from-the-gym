@@ -1,14 +1,18 @@
-/* Caderno do armário. Tokens copied from docs/brand/ui-identity.md (#58); use only these. */
+/* O quadro do vestiário (layout A). Tokens copied from docs/brand/ui-identity.md; use only these. */
 :root {
-  color-scheme: light;   /* sempre papel claro; sem modo escuro (ui-identity.md) */
+  color-scheme: light;   /* sem modo escuro: o verde já é o "escuro" do app */
   /* cor */
-  --ink: #1D2A4A;        /* texto, traço do elenco */
-  --paper: #F6F0E1;      /* bilhete, fundo de página */
-  --locker: #2E4A3B;     /* fundo do Logbook e dos cards */
-  --red: #C8321E;        /* número circulado, margem. Nunca texto sobre --locker */
-  --rule: #D8CDB4;       /* pauta. Só decoração; não usar como fundo de botão */
-  --tape: #E9D9A6;       /* fita crepe: ação principal ("Connect Hevy") e selos. Tinta sobre fita 10,08:1 */
-  --danger: var(--red);  /* ação destrutiva: texto e borda, nunca fundo */
+  --ink: #1D2A4A;        /* texto sobre papel, traço do elenco */
+  --paper: #F6F0E1;      /* bilhete, folha (sheet), texto sobre o verde */
+  --locker: #2E4A3B;     /* fundo do app inteiro e dos cards */
+  --locker-deep: #243C30;/* AppBar. Papel sobre ele 10,47:1 */
+  --chalk: #DCE5DE;      /* texto pequeno sobre o verde (datas, avisos). 7,55:1 */
+  --red: #C8321E;        /* número circulado. Nunca sobre o verde */
+  --rule: #D8CDB4;       /* pauta e divisórias nas folhas. Só decoração */
+  --tape: #E9D9A6;       /* fita crepe: ação principal, selos, ponto de recado novo */
+  --paper-dim: #EDE5D0;  /* papel pressionado (hover/aberto). Tinta 11,28:1 */
+  --scrim: rgb(29 42 74 / .55); /* atrás das folhas. Chapado, sem blur */
+  --danger: var(--red);  /* destrutiva: texto e borda, nunca fundo, sempre sobre papel */
   --ink-muted: #4A5468;  /* texto secundário sobre papel, 6,69:1 */
 
   /* tipo */
@@ -23,49 +27,44 @@
   --space-6: 24px; --space-8: 32px; --space-12: 48px;
 
   /* forma */
-  --radius: 2px;          /* papel tem canto quase reto. Um valor só */
+  --radius: 2px;          /* papel, botões. Exceção única: o topo das folhas, 12px */
   --radius-icon: 22.5%;   /* só o ícone do app */
   --tilt: -1.5deg;        /* bilhete torto; alterne ±, máximo 3deg */
   --shadow-note: 0 1px 0 rgb(0 0 0 / .15), 0 6px 14px -6px rgb(0 0 0 / .45); /* papel sobre o verde. A única sombra */
   --tap: 44px;
+  --bar: 56px;            /* altura da AppBar (64px a partir de 1024px) */
 }
 /* next/font sets --font-hand and --font-type on <html> (layout.tsx); the :root values above are the fallback. */
 
 * { box-sizing: border-box; }
 
+/* The whole app is the locker green; only bilhetes and sheets are paper. */
 body {
   margin: 0;
   min-height: 100vh;
-  color: var(--ink);
-  background-color: var(--paper);
-  background-image: repeating-linear-gradient(transparent 0 calc(var(--hand-lg) - 1px), var(--rule) calc(var(--hand-lg) - 1px) var(--hand-lg));
+  color: var(--paper);
+  background: var(--locker);
   font: var(--text-sm)/1.5 var(--font-type);
 }
 
-/* Left-aligned on the notebook's margin; the red margin line travels with the content. */
 main {
-  position: relative;
   max-width: 600px;
-  min-height: 100vh;
-  margin-left: clamp(0px, 10vw, 160px);
-  padding: var(--space-8) var(--space-4) var(--space-12) var(--space-8);
-}
-main::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 var(--space-4);
-  width: 2px;
-  background: var(--red);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-12);
 }
 
 h1, h2 { font-family: var(--font-hand); font-weight: 400; line-height: 1; }
-h1 { font-size: var(--hand-xl); margin: 0; }
+h1 { font-size: var(--hand-xl); margin: 0 0 var(--space-4); }
 h2 { font-size: var(--hand-lg); margin: var(--space-12) 0 var(--space-2); }
 .subtitle { margin: var(--space-1) 0 var(--space-6); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 
-a { color: var(--ink); }
+a { color: inherit; }
 a, button, summary { min-height: var(--tap); display: inline-flex; align-items: center; }
-a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+/* Focus: tape on the green, red pen on paper. */
+:focus-visible { outline: 3px solid var(--tape); outline-offset: 3px; }
+.slip :focus-visible, .note :focus-visible, .sheet :focus-visible, .paper :focus-visible { outline-color: var(--red); }
+.sheet h2:focus { outline: none; }
 
 /* Masking tape: the main action and the "example" stamp. */
 .tape {
@@ -76,49 +75,87 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
   color: var(--ink);
   padding: var(--space-2) var(--space-6);
   transform: rotate(-2deg);
-  font: var(--text-sm) var(--font-type);
+  font: var(--text-md) var(--font-type);
   text-decoration: none;
+  border: 0;
   border-radius: var(--radius);
+  box-shadow: var(--shadow-note);
+  cursor: pointer;
 }
 a.tape:hover { transform: rotate(-1deg); }
 
-.board {
-  background: var(--locker);
+/* AppBar: the mark and wordmark (home), the menu. */
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: var(--bar);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  background: var(--locker-deep);
   color: var(--paper);
-  padding: var(--space-6) var(--space-4) var(--space-4);
-  margin: 0 0 var(--space-4);
-  border-radius: var(--radius);
 }
-.board h2 { color: var(--paper); margin: 0 0 var(--space-4); }
-.board .after { font: var(--text-sm) var(--font-type); margin: var(--space-2) var(--space-1) 0; }
+.appbar .brand { gap: var(--space-3); text-decoration: none; font: 30px var(--font-hand); }
+.appbar .brand img { width: 34px; height: 34px; }
+.appbar .bar-title { font: var(--text-md) var(--font-type); margin: 0; flex: 1; text-align: center; padding-right: var(--tap); }
+.appbar .menu, .appbar .back {
+  position: relative;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  cursor: pointer;
+}
+.appbar .menu.dot::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tape);
+}
 
-/* Bilhetes: papers pinned to a door, each a different width and tilt. */
+/* The stack: bilhetes on the green, newest first, different widths and tilts. */
+.stack .after, .stack .lede { color: var(--paper); margin: var(--space-2) var(--space-2) var(--space-4); }
+.stack .lede p { margin: 0 0 var(--space-4); font-size: var(--text-md); }
+.stack .lede p:last-child { margin: 0; }
+.stack > p, .stack .lede { padding: 0 var(--space-2); }
+
 .slips { list-style: none; margin: 0; padding: 0; }
 .slip {
+  position: relative;
   display: flow-root;
   width: 100%;
   background: var(--paper);
   color: var(--ink);
-  margin: 0 0 var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-6);
+  padding: var(--space-4) var(--space-4) var(--space-3);
   border-radius: var(--radius);
   box-shadow: var(--shadow-note);
   transform: rotate(var(--tilt));
+  animation: drop 180ms ease-out both;
 }
-.slip:nth-child(3n + 2) { --tilt: 2deg; width: 94%; margin-left: 6%; }
-.slip:nth-child(3n + 3) { --tilt: -0.8deg; width: 97%; }
-.slip > [aria-hidden], .slip-link > [aria-hidden], .note > [aria-hidden] { float: left; width: 64px; height: 64px; margin: 0 var(--space-3) var(--space-1) 0; }
-.slip svg, .note svg { width: 100%; height: 100%; }
-/* The whole bilhete is the link to its page (share and download); the global `a` rule would make it a flex row. */
-.slip .slip-link { display: flow-root; min-height: var(--tap); color: inherit; text-decoration: none; }
-.slip .slip-link:hover .who { text-decoration: underline; }
+.slip:nth-child(3n + 2) { --tilt: 1.5deg; width: 95%; margin-left: 5%; }
+.slip:nth-child(3n + 3) { --tilt: -0.8deg; width: 96%; }
+@keyframes drop { from { opacity: 0; transform: translateY(-8px) rotate(var(--tilt)); } }
+.slip > [aria-hidden], .note > [aria-hidden] { float: left; width: 64px; height: 64px; margin: 0 var(--space-3) var(--space-1) 0; }
+.slip > [aria-hidden] svg, .note > [aria-hidden] svg { width: 100%; height: 100%; }
 .slip .who, .note .who {
-  font: var(--text-xs) var(--font-type);
+  font: var(--text-sm) var(--font-type);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ink-muted);
+  color: var(--ink);
   margin: 0 0 var(--space-1);
 }
+.slip .who .sub, .note .who .sub { display: block; text-transform: none; letter-spacing: 0; font-size: var(--text-xs); color: var(--ink-muted); }
 .slip .text, .note .text {
   font: var(--hand-md) / var(--leading-ruled) var(--font-hand);
   margin: 0;
@@ -126,6 +163,25 @@ a.tape:hover { transform: rotate(-1deg); }
   /* Ruled lines under each line of handwriting. */
   background-image: repeating-linear-gradient(transparent 0 calc(1lh - 1px), var(--rule) calc(1lh - 1px) 1lh);
 }
+.slip .stamp { position: absolute; top: calc(-1 * var(--space-3)); right: var(--space-2); margin: 0; min-height: 0; padding: var(--space-1) var(--space-4); font-size: var(--text-xs); transform: rotate(1.5deg); }
+.slip-foot { display: flex; justify-content: flex-end; margin-top: var(--space-2); }
+/* Share on a bilhete: quiet, the plane and an underlined label. */
+.share-link {
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font: var(--text-md) var(--font-type);
+  cursor: pointer;
+}
+.share-link span { text-decoration: underline; text-underline-offset: 4px; }
+.share-link:hover, .share-link[aria-expanded="true"] { background: var(--paper-dim); }
+/* Loading: dashed outlines where the next bilhetes will land. */
+.ghost { height: 140px; margin: 0 0 var(--space-6); border: 2px dashed var(--chalk); border-radius: var(--radius); transform: rotate(1deg); opacity: .7; }
+.ghost + .ghost { transform: rotate(-0.8deg); }
+
 /* The number, circled in red pen. */
 .circ { position: relative; white-space: nowrap; }
 .circ::after {
@@ -137,31 +193,99 @@ a.tape:hover { transform: rotate(-1deg); }
   transform: rotate(-3deg);
 }
 
-/* A loose note on the notebook (not on the locker green): alerts and one-off notices from The Locker.
-   Doodle, name and handwriting share the .slip rules above. */
+/* A titled note from The Locker (alerts, errors, one-off notices). Doodle, name and handwriting share the .slip rules. */
 .note {
   display: flow-root;
-  max-width: 480px;
   background: var(--paper);
   color: var(--ink);
-  margin: 0 var(--space-1) var(--space-6) 0; /* the tilt pushes a corner ~3px out; keep it off the edge at 390px */
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  margin: 0 0 var(--space-6);
+  padding: var(--space-4) var(--space-4) var(--space-4);
   border-radius: var(--radius);
   box-shadow: var(--shadow-note);
   transform: rotate(var(--tilt));
 }
 .note.alert { border: 2px solid var(--danger); --tilt: 1deg; }
-.note h2 { font: var(--text-md) var(--font-type); letter-spacing: 0.08em; margin: 0 0 var(--space-3); }
+.note h2 { font: var(--text-sm) var(--font-type); letter-spacing: 0.08em; margin: 0 0 var(--space-3); }
 .note .tape { margin-top: var(--space-4); }
-.note.small { max-width: 360px; --tilt: -1deg; }
+.note.small { --tilt: -1deg; }
+
+/* A page of reading (Privacy): one sheet of paper on the green. */
+.paper { background: var(--paper); color: var(--ink); box-shadow: var(--shadow-note); border-radius: var(--radius); margin-top: var(--space-6); margin-bottom: var(--space-12); padding: var(--space-6) var(--space-4) var(--space-8); }
+
+/* Sheets: paper that rises from the bottom (from the right on desktop), over a flat scrim. */
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  max-height: 92vh;
+  margin: auto 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sheet[open] { animation: rise 200ms ease-out; }
+.sheet::backdrop { background: var(--scrim); }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+.sheet-body { padding: var(--space-3) var(--space-6) var(--space-8); }
+.sheet-body::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto var(--space-4); border-radius: 2px; background: var(--rule); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+.sheet-head h2 { font: var(--text-md) var(--font-type); text-transform: uppercase; letter-spacing: 0.08em; margin: 0; }
+.sheet .close { justify-content: center; width: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; margin-right: calc(-1 * var(--space-2)); }
+.sheet a { color: var(--ink); }
+
+/* Menu rows: 56px, ruled apart. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--rule);
+  text-decoration: none;
+}
+.row-text { flex: 1; display: flex; flex-direction: column; }
+.row-title { font-size: var(--text-md); overflow-wrap: anywhere; }
+.row-sub { font-size: var(--text-xs); color: var(--ink-muted); }
+.badge { background: var(--tape); padding: 0 var(--space-2); border-radius: var(--radius); font-size: var(--text-xs); white-space: nowrap; }
+.menu-label { margin: var(--space-6) 0 0; font: var(--text-xs) var(--font-type); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); }
+.menu-label + .row { border-top: 1px solid var(--rule); }
+.fine { margin: var(--space-6) 0 0; }
+/* The texts switch: track on the locker green when on, a paper knob. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: var(--tap);
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 150ms ease-out;
+}
+.switch[aria-checked="true"] { background: var(--locker); border-color: var(--locker); }
+.switch[aria-checked="true"]::after { background: var(--paper); transform: translateX(20px); }
+.switch[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 
 .stamp { margin: 0 0 var(--space-4); }
 
-.recados { list-style: none; padding: 0; margin: 0; }
-.recados li { margin: 0 0 var(--space-4); overflow-wrap: anywhere; }
-.recados .text { display: block; font: var(--hand-md) / var(--leading-ruled) var(--font-hand); }
-.recados .who, .muted { font-size: var(--text-xs); color: var(--ink-muted); }
-.recados .who { text-transform: uppercase; letter-spacing: 0.08em; }
+.muted { font-size: var(--text-xs); color: var(--ink-muted); }
+.stack > .muted, .stack > p { color: var(--chalk); }
 details summary { cursor: pointer; }
 .recado-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-6); }
 .recado-actions p { flex-basis: 100%; margin: 0; }
@@ -190,7 +314,7 @@ button.plain {
 }
 button:disabled { cursor: progress; opacity: 0.6; }
 
-.data { list-style: none; padding: 0; margin: 0; }
+.data { list-style: none; padding: var(--space-4) 0 0; margin: 0; border-top: 1px solid var(--rule); }
 .data li { margin: 0 0 var(--space-4); }
 .data p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 /* Destructive: --danger text and 2px border on paper, never a fill, never on the locker green. */
@@ -218,6 +342,26 @@ button:disabled { cursor: progress; opacity: 0.6; }
 footer { margin-top: var(--space-12); font-size: var(--text-xs); display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: center; }
 footer a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 
+/* Desktop: a mural in three columns; sheets open from the right. */
+@media (min-width: 1024px) {
+  :root { --bar: 64px; }
+  .appbar { padding: 0 var(--space-8); }
+  main.stack { max-width: 1200px; padding: var(--space-12) var(--space-8); }
+  .stack .slips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-8) var(--space-8); align-items: start; }
+  .stack .slips .slip { width: 100%; margin: 0; }
+  .stack .slips .slip:nth-child(3n + 2) { margin-top: var(--space-6); }
+  .stack .slips:has(> .slip:only-child) { grid-template-columns: minmax(0, 560px); }
+  .stack .slips + .slips, .stack .lede + .slips { margin-top: var(--space-8); }
+  .stack > [role="status"] .slips, .stack .lede, .stack .after, .stack .note { max-width: 560px; }
+  .stack .ghost { display: none; }
+  .sheet { width: 420px; height: 100vh; max-height: 100vh; margin: 0 0 0 auto; border-radius: 12px 0 0 12px; }
+  .sheet[open] { animation-name: slide; }
+  .sheet-body::before { display: none; }
+  @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+}
+
 @media (prefers-reduced-motion: reduce) {
   a.tape:hover { transform: rotate(-2deg); }
+  .slip, .sheet[open] { animation: none; }
+  .switch::after { transition: none; }
 }

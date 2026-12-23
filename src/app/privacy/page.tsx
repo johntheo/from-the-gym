@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AppBar } from "../app-bar";
 import { INACTIVE_DAYS, TOKEN_FAILED_DAYS, WEBHOOK_ID_DAYS } from "@/lib/retention";
 
 export const metadata: Metadata = {
@@ -9,7 +10,9 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <main>
+    <>
+    <AppBar />
+    <main className="paper">
       <h1>Privacy</h1>
       <p>
         From the Gym is an independent app. It is not made or endorsed by Hevy. This page says what we keep, why, and how
@@ -66,5 +69,6 @@ export default function Privacy() {
         <Link href="/">Back to From the Gym</Link>
       </p>
     </main>
+    </>
   );
 }

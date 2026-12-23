@@ -5,42 +5,33 @@ import { ConnectHevy } from "./connect-hevy";
 import { Sheet } from "./sheet";
 
 /**
- * The bar on top of every page: the mark and wordmark (link home) and the menu, a sheet with `menu` inside.
- * `newNotes` puts a tape dot on the menu button. `back` swaps the logo for a back arrow and a title (the Notes page).
+ * The bar on top of every page: the mark and wordmark (link home), the `bell` (signed in) and the menu, a sheet with `menu` inside.
  */
-export function AppBar({ menu, menuTitle = "Your locker", newNotes = 0, back }: { menu?: ReactNode; menuTitle?: string; newNotes?: number; back?: { href: string; title: string } }) {
+export function AppBar({ menu, menuTitle = "Your locker", bell }: { menu?: ReactNode; menuTitle?: string; bell?: ReactNode }) {
   return (
     <header className="appbar">
-      {back ? (
-        <>
-          <Link href={back.href} className="back" aria-label="Back">
-            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 12H5M11 5l-7 7 7 7" />
-            </svg>
-          </Link>
-          <h1 className="bar-title">{back.title}</h1>
-        </>
-      ) : (
-        <Link href="/" className="brand">
-          {/* The brand's lockup for dark backgrounds (docs/brand/README.md): the mark at ~34px and the wordmark in paper. */}
-          {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG, nothing for next/image to optimize */}
-          <img src={lockup.src} width={158} height={38} alt="From the Gym" />
-        </Link>
-      )}
-      {menu && (
-        <Sheet
-          title={menuTitle}
-          buttonClass={newNotes ? "menu dot" : "menu"}
-          label={newNotes ? `Menu, ${newNotes} new ${newNotes === 1 ? "note" : "notes"}` : "Menu"}
-          button={
-            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M4 7h16M4 12h16M7 17h13" />
-            </svg>
-          }
-        >
-          {menu}
-        </Sheet>
-      )}
+      <Link href="/" className="brand">
+        {/* The brand's lockup for dark backgrounds (docs/brand/README.md): the mark at ~34px and the wordmark in paper. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG, nothing for next/image to optimize */}
+        <img src={lockup.src} width={158} height={38} alt="From the Gym" />
+      </Link>
+      <span className="bar-actions">
+        {bell}
+        {menu && (
+          <Sheet
+            title={menuTitle}
+            buttonClass="menu"
+            label="Menu"
+            button={
+              <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M4 7h16M4 12h16M7 17h13" />
+              </svg>
+            }
+          >
+            {menu}
+          </Sheet>
+        )}
+      </span>
     </header>
   );
 }

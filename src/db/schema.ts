@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 // Disconnect apaga a linha do lifter: tabelas futuras com dados dele devem usar FK com onDelete: "cascade".
 export const lifters = pgTable("lifters", {
@@ -15,6 +16,11 @@ export const lifters = pgTable("lifters", {
   // Retenção: apagamos após 90 dias sem visita e 7 dias depois que o refresh token falhar.
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
   tokenFailedAt: timestamp("token_failed_at", { withTimezone: true }),
+  // The browser's zone (tz cookie) from the last home visit: the day of a page written with no request (webhook, after()).
+  timeZone: text("time_zone"),
+  // First diary (src/lib/first-diary.ts): null = still being written. Started = when a home visit claimed the writing.
+  diaryReadyAt: timestamp("diary_ready_at", { withTimezone: true }),
+  diaryStartedAt: timestamp("diary_started_at", { withTimezone: true }),
 });
 
 const lifterId = () =>
@@ -81,8 +87,13 @@ export const entries = pgTable(
     // The next try or preview GETs the workout first: more photos = added, same count = free for a new upload.
     attachPendingMedia: integer("attach_pending_media"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // The diary day, in the lifter's zone when it was written (workout start for a page, writing time for a recado).
+    // The app always sets it; the default only keeps old inserts valid.
+    day: date("day").notNull().default(sql`current_date`),
+    // Null = "new" (tape on the note, counted on the bell).
+    readAt: timestamp("read_at", { withTimezone: true }),
   },
-  (t) => [index("entries_lifter_created_idx").on(t.lifterId, t.createdAt)],
+  (t) => [index("entries_lifter_created_idx").on(t.lifterId, t.createdAt), index("entries_lifter_day_idx").on(t.lifterId, t.day)],
 );
 
 // Web Push do navegador do lifter (recados). Um por navegador; `timeZone` é o fuso do navegador (IANA), para os limites de horário.

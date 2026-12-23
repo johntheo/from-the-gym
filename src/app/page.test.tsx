@@ -1,15 +1,17 @@
 import { randomBytes } from "node:crypto";
-import { like } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { entries, lifters, workouts } from "@/db/schema";
+import { dayKey } from "@/lib/days";
+import { FEED_DAYS } from "@/logbook/logbook";
 import { encrypt } from "@/lib/crypto";
 import { signSession } from "@/lib/session";
 
-const cookie = vi.hoisted(() => ({ value: "", read: "" }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => ({ value: name === "ftg_notes_read" ? cookie.read : cookie.value }) }) }));
+const cookie = vi.hoisted(() => ({ value: "", tz: "UTC" }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => ({ value: name === "tz" ? cookie.tz : cookie.value }) }) }));
 // connection(): resolve na request real; num prerender (Partial Prefetching) nunca resolve.
 const request = vi.hoisted(() => ({ connection: () => Promise.resolve() }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {}, connection: () => request.connection() }));
@@ -20,7 +22,7 @@ vi.mock("./erased", () => ({ Erased: ({ children }: { children: ReactNode }) => 
 const { default: Home } = await import("./page");
 
 /** Renderiza a home: o Connection é async (só roda no RSC), então chamamos ele na mão. */
-async function tree(params: { error?: string; erased?: string } = {}) {
+async function tree(params: { error?: string; erased?: string; days?: string; retry?: string } = {}) {
   const resolve = async (node: ReactNode): Promise<ReactNode> => {
     if (Array.isArray(node)) return Promise.all(node.map(resolve));
     if (!isValidElement(node)) return node;
@@ -32,7 +34,7 @@ async function tree(params: { error?: string; erased?: string } = {}) {
   };
   return resolve(Home({ searchParams: Promise.resolve(params) }));
 }
-const render = async (params: { error?: string; erased?: string } = {}) => renderToStaticMarkup(await tree(params));
+const render = async (params: { error?: string; erased?: string; days?: string; retry?: string } = {}) => renderToStaticMarkup(await tree(params));
 
 /** The first element whose children are exactly `text`. */
 const findByText = (node: ReactNode, text: string): ReactElement | undefined => {
@@ -61,6 +63,8 @@ beforeEach(async () => {
       refreshToken: encrypt("r"),
       accessTokenExpiresAt: new Date(Date.now() + 3600_000),
       syncedAt: new Date(),
+      // A lifter whose first diary is written; the first login has its own tests.
+      diaryReadyAt: new Date(),
     })
     .returning({ id: lifters.id });
   lifterId = l.id;
@@ -152,73 +156,138 @@ it("sem sessão: o menu traz Connect Hevy, o exemplo e Privacy, e diz que não �
   expect(menu).toContain("Works with Hevy. Not made by Hevy.");
 });
 
-describe("logado, com páginas", () => {
-  it("a barra e o primeiro bilhete, sem título nem texto no meio; cada bilhete tem Share e não é link", async () => {
-    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
-    await entry({ createdAt: new Date("2026-11-30T12:00:00Z") });
-    await entry({ character: "the-flat-bench", createdAt: new Date("2026-11-23T12:00:00Z") });
-    const html = await render();
-    const m = main(html);
-    expect(html).not.toContain("Your gym kept notes on you.");
-    expect(html).not.toContain("Your gym keeps a diary about you.");
-    expect(m.slice(0, m.indexOf('class="slip'))).not.toMatch(/<(p|h1|h2)\b(?![^>]*sr-only)/);
-    expect(m).not.toContain('href="/entries/');
-    expect(m.match(/<button[^>]*aria-haspopup="dialog"[^>]*>.*?Share<\/span><\/button>/g)).toHaveLength(2);
-    // Written together on the first visit: the day they were written isn't a workout's day.
-    expect(m.match(/Your first page/g)).toHaveLength(2);
-    expect(m).not.toContain("Mon, Nov 30");
-  });
+describe("logado: o diário por dia", () => {
+  const DAY = 86_400_000;
+  const day = (ago: number) => dayKey(new Date(Date.now() - ago * DAY), "UTC");
+  const read = new Date();
 
-  it("páginas do webhook na mesma pilha: a mais nova primeiro, com a data; o trio \"Your first page\" no fim", async () => {
+  it("Today, Yesterday e depois o dia da semana, o mais novo primeiro; dia sem nota não aparece; nada entre a barra e o Today", async () => {
     await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
-    await entry({ text: "First trio.", createdAt: new Date("2026-11-01T12:00:00Z") });
-    await entry({ text: "Older page.", workoutId: "w-a", createdAt: new Date("2026-11-20T12:00:00Z") });
-    await entry({ text: "Newest page.", workoutId: "w-b", createdAt: new Date("2026-11-30T23:30:00Z") });
+    await entry({ text: "Today's page.", day: day(0), readAt: read });
+    await entry({ text: "Yesterday's page.", day: day(1), readAt: read });
+    await entry({ text: "Older page.", day: "2026-11-30", readAt: read });
     const m = main(await render());
     const at = (t: string) => m.indexOf(t);
-    expect(at("Newest page.")).toBeGreaterThan(-1);
-    expect(at("Newest page.")).toBeLessThan(at("Older page."));
-    expect(at("Older page.")).toBeLessThan(at("Your first page"));
-    // A <time> the browser rewrites in the lifter's zone (the server says UTC).
-    expect(m).toContain('<time dateTime="2026-11-30T23:30:00.000Z">Mon, Nov 30</time>');
-    expect(m.match(/<time /g)).toHaveLength(2); // one date per page; the trio says "Your first page"
-    expect(m).not.toContain("newest pages");
+    expect(at("Today&#x27;s page.")).toBeLessThan(at("Yesterday&#x27;s page."));
+    expect(at("Yesterday&#x27;s page.")).toBeLessThan(at("Older page."));
+    expect(m).toMatch(/<h2 class="day-h" id="day-[\d-]+">Today<svg/);
+    expect(m).toContain(">Yesterday<svg");
+    expect(m).toContain(">Mon, Nov 30<svg");
+    expect(m.match(/<section class="day"/g)).toHaveLength(3);
+    // Between the bar and "Today": only the sr-only title.
+    expect(m.slice(0, m.indexOf("Today<svg"))).not.toMatch(/<p\b|<h1\b(?![^>]*sr-only)/);
+    expect(m).not.toContain("Your first page");
+    expect(m.match(/Share<\/span><\/button>/g)).toHaveLength(3);
   });
 
-  it("mais de 12 páginas: mostra as 12 mais novas e diz isso", async () => {
-    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
-    for (let i = 0; i < 13; i++) await entry({ text: `Page ${String.fromCharCode(65 + i)}.`, workoutId: `w-${i}`, createdAt: new Date(Date.UTC(2026, 10, 1 + i)) });
+  it("no máximo 3 notas no dia, a do treino primeiro; o recado compartilha como nota", async () => {
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: { ...bare, title: "Chest Day" } });
+    for (const t of ["Note A.", "Note B.", "Note C."]) await entry({ kind: "note", text: t, day: day(0), readAt: read });
+    await entry({ text: "Workout page.", workoutId: "w1", day: day(0), readAt: read });
     const m = main(await render());
-    expect(m).toContain("Showing your 12 newest pages.");
-    expect(m).toContain("Page M.");
-    expect(m).not.toContain("Page A.");
+    expect(m.indexOf("Workout page.")).toBeLessThan(m.indexOf("Note A."));
+    expect(m).toContain("Note B.");
+    expect(m).not.toContain("Note C.");
+    expect(m).toMatch(/Chest Day · \d+:\d\d [AP]M/);
+    expect(m).toMatch(/Left in your locker · \d+:\d\d [AP]M/);
+    expect(m).toContain(">Send this note</h2>");
+    expect(m).toContain(">Send this page</h2>");
   });
 
-  it("o menu tem recados, textos, dados, Privacy, Erase e Disconnect; nada disso fica na página", async () => {
+  it("não lidas: fita \"new\", o leitor de tela ouve \"unread\", o sino conta e lista; lidas não", async () => {
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
+    await entry({ kind: "note", text: "Fresh one. And more.", day: day(0) });
+    await entry({ text: "Fresh page.", day: day(1) });
+    await entry({ text: "Old news.", day: day(2), readAt: read });
     const html = await render();
-    const menu = html.slice(html.indexOf("<dialog"), html.indexOf("</dialog>"));
-    for (const t of ["Notes left for you", "Let your gym text you", 'role="switch"', "Connected to Hevy as jane_lifts", 'href="/privacy"', "Erase my data", "Disconnect &amp; delete everything", "Works with Hevy"])
-      expect(menu).toContain(t);
-    expect(menu).toMatch(/href="\/notes\?since=\d+"/);
-    expect(main(html)).not.toContain("Erase my data");
-    expect(html).not.toContain("<footer");
-  });
+    const m = main(html);
+    expect(m.match(/<span class="new" aria-hidden="true">new<\/span>/g)).toHaveLength(2);
+    expect(m.match(/data-unread=""/g)).toHaveLength(2);
+    expect(m.match(/<span class="sr-only">, unread<\/span>/g)).toHaveLength(2);
+    expect(html).toMatch(/<button[^>]*aria-label="Notifications, 2 unread"/);
+    const bell = html.slice(html.indexOf("New on your board"), html.indexOf("Mark all as read") + 20);
+    expect(bell).toContain('aria-label="2 unread"');
+    expect(bell).toContain("Fresh one.</span>"); // the first sentence only
+    expect(bell).not.toContain("And more.");
+    expect(bell).toContain("Mark all as read");
 
-  it("recados novos (depois da última visita): contagem no menu e ponto na barra", async () => {
-    await db.update(lifters).set({ lastSeenAt: new Date(Date.now() - 60_000) }).where(like(lifters.hevyUserId, "pagetest-%"));
-    await entry({ kind: "note", createdAt: new Date(Date.now() - 120_000) });
-    expect(await render()).not.toContain("new</span>");
-    await entry({ kind: "note" });
-    await entry({ kind: "note" });
-    const html = await render();
-    expect(html).toContain("2 new</span>");
-    expect(html).toMatch(/<button[^>]*aria-label="Menu, 2 new notes"/);
-    // Read on /notes (cookie): the menu stops counting them.
-    cookie.read = String(Date.now() + 1000);
+    await db.update(entries).set({ readAt: read }).where(eq(entries.lifterId, lifterId));
     const after = await render();
-    expect(after).not.toContain("new</span>");
-    expect(after).toMatch(/<button[^>]*aria-label="Menu"/);
-    cookie.read = "";
+    expect(after).toMatch(/<button[^>]*aria-label="Notifications"/);
+    expect(after).toContain("Nothing new. The gym is quiet.");
+    expect(main(after)).not.toContain('class="new"');
+  });
+
+  it("o menu: textos, Get a note now, dados, Privacy, Erase e Disconnect; sem a linha de recados", async () => {
+    const html = await render();
+    const menu = html.slice(html.indexOf('>Your locker</h2>'));
+    for (const t of ["Let your gym text you", 'role="switch"', "Get a note now", "Connected to Hevy as jane_lifts", 'href="/privacy"', "Erase my data", "Disconnect &amp; delete everything", "Works with Hevy"])
+      expect(menu).toContain(t);
+    expect(menu.indexOf("Get a note now")).toBeGreaterThan(menu.indexOf("Let your gym text you"));
+    expect(html).not.toContain("Notes left for you");
+    expect(html).not.toContain("/notes");
+    expect(main(html)).not.toContain("Get a note now");
+  });
+
+  it("mais dias com nota do que cabem: Earlier days", async () => {
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
+    for (let i = 0; i <= FEED_DAYS; i++) await entry({ day: day(i), readAt: read });
+    const m = main(await render());
+    expect(m.match(/<section class="day"/g)).toHaveLength(FEED_DAYS);
+    expect(m).toContain(`href="/?days=${2 * FEED_DAYS}"`);
+    expect(main(await render({ days: String(2 * FEED_DAYS) }))).not.toContain("Earlier days");
+  });
+
+  it("sem treino: a piada do armário e o que fazer", async () => {
+    const m = main(await render());
+    expect(m).toContain("workouts. I&#x27;ve kept your locker clean for nothing.");
+    expect(m).toContain("Your first page lands here the same day.");
+  });
+});
+
+describe("primeiro login", () => {
+  const firstLogin = () => db.update(lifters).set({ diaryReadyAt: null }).where(eq(lifters.id, lifterId));
+  const today = () => dayKey(new Date(), "UTC");
+
+  it("nada escrito: The Locker escreve à mão, sozinha; a visita reserva a escrita", async () => {
+    await firstLogin();
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(Date.now() - 86_400_000), data: bare });
+    const m = main(await render());
+    expect(m).toContain('class="locker-load"');
+    expect(m).toContain("Your gym is reading your logbook.");
+    expect(m).toMatch(/<span class="ch" style="--d:0ms">R<\/span>/);
+    expect(m).not.toContain('class="day');
+    expect((await db.select().from(lifters).where(eq(lifters.id, lifterId)))[0].diaryStartedAt).not.toBeNull();
+  });
+
+  it("hoje pronto: Today e um contorno tracejado por dia que falta, o primeiro escrevendo", async () => {
+    await firstLogin();
+    await db.insert(workouts).values([
+      { lifterId, id: "w1", startTime: new Date(Date.now() - 86_400_000), data: bare },
+      { lifterId, id: "w2", startTime: new Date(Date.now() - 3 * 86_400_000), data: bare },
+    ]);
+    await entry({ kind: "note", day: today(), text: "Welcome." });
+    const m = main(await render());
+    expect(m).toContain(">Today<svg");
+    expect(m).toContain("Welcome.");
+    expect(m.match(/class="ph"/g)).toHaveLength(2);
+    expect(m).toContain(": still being written");
+    // The active one is handwritten, letter by letter (aria-hidden; the aria-label says it).
+    expect(m).toMatch(/<span class="hand" aria-hidden="true"><span class="write"/);
+    expect(m).toContain("Waiting for the pen.");
+  });
+
+  it("passou do tempo: cada dia que falta pede Try again (?retry), sem recomeçar sozinho", async () => {
+    await db.update(lifters).set({ diaryReadyAt: null, diaryStartedAt: new Date(Date.now() - 10 * 60_000) }).where(eq(lifters.id, lifterId));
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(Date.now() - 86_400_000), data: bare });
+    await entry({ kind: "note", day: today(), text: "Welcome." });
+    const m = main(await render());
+    expect(m).toContain("Dropped the pen on");
+    expect(m).toContain('href="/?retry=1"');
+    const started = (await db.select().from(lifters).where(eq(lifters.id, lifterId)))[0].diaryStartedAt!;
+    expect(Date.now() - started.getTime()).toBeGreaterThan(5 * 60_000);
+    await render({ retry: "1" });
+    expect(Date.now() - (await db.select().from(lifters).where(eq(lifters.id, lifterId)))[0].diaryStartedAt!.getTime()).toBeLessThan(60_000);
   });
 });
 

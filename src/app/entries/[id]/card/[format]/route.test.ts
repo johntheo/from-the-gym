@@ -62,13 +62,17 @@ describe("GET /entries/:id/card/:format", () => {
     }
   }, 30_000);
 
-  it("is a 404 for a recado: notes have no card", async () => {
+  it("a recado has its own card too (NOTE stamp), only for its lifter", async () => {
     const [note] = await db
       .insert(entries)
       .values({ lifterId: owner, kind: "note", fact: "longestGap", type: "longestGap", character: "the-locker", role: "noir", text: "66 days. Still here.", source: "fallback" })
       .returning();
-    expect((await get(note.id, "9x16", owner)).status).toBe(404);
-  });
+    const res = await get(note.id, "9x16", owner);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    expect((await get(note.id, "9x16", other)).status).toBe(404);
+  }, 30_000);
 
   it("is a 404 without a session, for another lifter, a bad id or a bad format", async () => {
     expect((await get(entryId, "1x1")).status).toBe(404);

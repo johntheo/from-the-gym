@@ -62,8 +62,10 @@ describe("job diário", () => {
     const [, payload] = mine[0];
     expect(payload.body.length).toBeLessThanOrEqual(NOTE_MAX_CHARS);
     expect(payload.title).toMatch(/\w/);
-    expect(payload.url).toBe("/notes");
-    expect((await notes(gone.id)).map((r) => r.text)).toEqual([payload.body]);
+    const [saved] = await notes(gone.id);
+    // The tap opens the diary on this note.
+    expect(payload.url).toBe(`/#${saved.id}`);
+    expect(saved).toMatchObject({ text: payload.body, readAt: null, day: noon.toISOString().slice(0, 10) });
     expect(await notes(quiet.id)).toHaveLength(0);
     expect(await notes(unsubscribed.id)).toHaveLength(0);
 
@@ -138,14 +140,28 @@ describe("recado agora (demo)", () => {
     expect(await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.lifterId, me.id))).toHaveLength(0);
   });
 
+  it("no máximo 3 notas no dia: a 4ª não é escrita", async () => {
+    const me = await lifter({ daysAgo: [1, 3, 5, 7] });
+    for (let i = 0; i < 3; i++) expect(await sendRecado(me.id, "demo", { llm: null, push: vi.fn<Push>(async () => 201) })).not.toBeNull();
+    const push = vi.fn<Push>(async () => 201);
+    expect(await sendRecado(me.id, "demo", { llm: null, push })).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    expect(await notes(me.id)).toHaveLength(3);
+  });
+
   it("erro que não é 404/410 conta falha; apaga depois de 3 seguidas e diz quantos chegaram", async () => {
     const me = await lifter({ daysAgo: [1, 3, 5, 7] });
-    const fail = vi.fn<Push>(async () => 403);
+    // Five recados in one day: clear the day's notes so the daily limit doesn't stop them.
+    const fail = vi.fn<Push>(async () => {
+      await db.delete(entries).where(eq(entries.lifterId, me.id));
+      return 403;
+    });
     expect((await sendRecado(me.id, "demo", { llm: null, push: fail }))?.pushed).toBe(0);
     expect(await subsOf(me.id)).toMatchObject([{ failures: 1 }]);
     expect((await sendRecado(me.id, "demo", { llm: null, push: vi.fn<Push>(async () => 201) }))?.pushed).toBe(1);
     expect(await subsOf(me.id)).toMatchObject([{ failures: 0 }]); // um sucesso zera
     const boom = vi.fn<Push>(async () => {
+      await db.delete(entries).where(eq(entries.lifterId, me.id));
       throw new Error("p256dh inválido");
     });
     for (let i = 0; i < 2; i++) await sendRecado(me.id, "demo", { llm: null, push: fail });

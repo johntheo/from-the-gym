@@ -38,10 +38,10 @@ export async function claimDelivery(lifterId: string, workoutId: string): Promis
 
 /**
 /** Writes the claimed page. A failure is kept (failedAt) for the next try; success forgets the lifter. */
-export async function deliver(lifterId: string, workoutId: string): Promise<boolean> {
+export async function deliver(lifterId: string, workoutId: string, opts?: Parameters<typeof writeDiaryPage>[2]): Promise<boolean> {
   const where = eq(webhookDeliveries.workoutId, workoutId);
   try {
-    await writeDiaryPage(lifterId, workoutId);
+    await writeDiaryPage(lifterId, workoutId, opts);
     await db.update(webhookDeliveries).set({ lifterId: null }).where(where);
     return true;
   } catch (err) {

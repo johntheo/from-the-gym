@@ -2,21 +2,25 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { after, connection } from "next/server";
 import { Suspense } from "react";
+import { characterSvg } from "@/cast/art";
 import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { daysLeft } from "@/lib/retention";
-import { NOTES_READ_COOKIE, notesReadAt } from "@/lib/notes-read";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { lifterZone } from "@/lib/entry";
-import { TZ_COOKIE } from "@/lib/zone";
-import { diaryPages, ensureLogbook, exampleLogbook, recados } from "@/logbook/logbook";
+import { claimFirstDiary, FIRST_DIARY_MS, firstDiaryPlan, writeFirstDiary } from "@/lib/first-diary";
+import { dayHeading } from "@/lib/days";
+import { TZ_COOKIE, validZone } from "@/lib/zone";
+import { diaryFeed, exampleLogbook, FEED_DAYS, workoutCount } from "@/logbook/logbook";
 import { AppBar, MenuLink, OutMenu } from "./app-bar";
 import { ConnectHevy } from "./connect-hevy";
 import { ZoneCheck } from "./zone-check";
 import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
-import { ErrorNote, ExampleStack, HevyAlert, LoadingStack, Logbook, LooseNote } from "./logbook-view";
-import { TextsSwitch } from "./recado-buttons";
+import { Bell, DiaryAnnouncer, DiaryPoll, ReadTracker } from "./diary-client";
+import { bellItems, DiaryFeed, LoadingLocker, type Pending } from "./diary-view";
+import { EmptyDiary, ErrorNote, ExampleStack, HevyAlert, LooseNote } from "./logbook-view";
+import { RecadoButtons, TextsSwitch } from "./recado-buttons";
 import { Revalidate } from "./revalidate";
 
 const ERRORS: Record<string, string> = {
@@ -25,7 +29,7 @@ const ERRORS: Record<string, string> = {
   hevy: "Hevy didn't let us in. Try connecting again.",
 };
 
-type Params = Promise<{ error?: string; erased?: string }>;
+type Params = Promise<{ error?: string; erased?: string; days?: string; retry?: string }>;
 
 const TOKEN_WAIT_MS = 1_500;
 
@@ -89,20 +93,35 @@ async function Connection({ searchParams }: { searchParams: Params }) {
     if (syncError && !(syncError instanceof TokenRejected) && (await getLifter(lifter.id))?.syncedAt) syncError = null;
   }
   const tokenFailed = !!lifter.tokenFailedAt || syncError instanceof TokenRejected;
-  // Read before markSeen moves lastSeenAt: notes left since the last visit are new.
-  after(() => markSeen(lifter.id).catch((err) => console.error("markSeen falhou", err)));
-  const [logbook, diary, inbox, timeZone] = await Promise.all([
-    ensureLogbook(lifter.id), diaryPages(lifter.id), recados(lifter.id), lifterZone(lifter.id, jar.get(TZ_COOKIE)?.value),
-  ]);
+  const cookieZone = jar.get(TZ_COOKIE)?.value;
+  // Saves a real zone only (validZone falls back to UTC): pages written without a request (webhook) use it.
+  after(() => markSeen(lifter.id, cookieZone && validZone(cookieZone) === cookieZone ? cookieZone : undefined).catch((err) => console.error("markSeen falhou", err)));
+  const timeZone = await lifterZone(lifter.id, cookieZone);
 
-  // New = after the last home visit (before markSeen) and after the last read on /notes (cookie, QA 41).
-  const readAt = notesReadAt(lifter.lastSeenAt, jar.get(NOTES_READ_COOKIE)?.value);
-  const newNotes = inbox.filter((r) => r.createdAt > readAt).length;
+  // First login: the first diary is written in the background. The first visit starts it; after it died (FIRST_DIARY_MS),
+  // only Try again (?retry) starts it again, so an open page doesn't loop.
+  const now = new Date();
+  const firstRun = !lifter.diaryReadyAt && !tokenFailed && !syncError;
+  let startedAt = lifter.diaryStartedAt;
+  if (firstRun && (!startedAt || params.retry) && (await claimFirstDiary(lifter.id, now))) {
+    startedAt = now;
+    after(() => writeFirstDiary(lifter.id, timeZone).catch((err) => console.error("primeiro diário falhou", err)));
+  }
+  const shownDays = Math.min(Math.max(Number(params.days) || FEED_DAYS, FEED_DAYS), 10 * FEED_DAYS);
+  const [feed, plan, workouts] = await Promise.all([
+    diaryFeed(lifter.id, shownDays),
+    firstRun ? firstDiaryPlan(lifter.id, timeZone, now) : null,
+    workoutCount(lifter.id),
+  ]);
+  const timedOut = !!startedAt && now.getTime() - startedAt.getTime() > FIRST_DIARY_MS;
+  const missing = plan?.days.filter((d) => !d.written) ?? [];
+  const pending: Pending[] = missing.map((d, i) => ({ day: d.day, character: d.character, active: i === 0, failed: timedOut }));
+  const unread = bellItems(feed.days, now, timeZone);
 
   const menu = (
     <>
-      <MenuLink href={`/notes?since=${readAt.getTime()}`} title="Notes left for you" sub={inbox.length ? "What your gym said while you were away." : "None yet. When your gym misses you, it'll leave one."} badge={newNotes ? `${newNotes} new` : inbox.length ? String(inbox.length) : undefined} />
       <TextsSwitch />
+      <RecadoButtons />
       <h3 className="menu-label">Your data</h3>
       <p className="row account">
         <span className="row-text">
@@ -136,11 +155,27 @@ async function Connection({ searchParams }: { searchParams: Params }) {
     </>
   );
 
+  const diary = (() => {
+    // Without the history, "0 workouts" would be a lie: the notes above say why.
+    if (!workouts) return tokenFailed || syncError ? null : <EmptyDiary />;
+    // First login, nothing written yet: The Locker writes on the board alone.
+    if (!feed.days.length && missing.length && !timedOut) return <LoadingLocker sub />;
+    if (!feed.days.length && !missing.length) return <p className="after">Your gym is still taking notes.</p>;
+    return <DiaryFeed days={feed.days} pending={pending} timeZone={timeZone} now={now} more={feed.more} nextDays={shownDays + FEED_DAYS} />;
+  })();
+
   return (
     <>
-      <ZoneCheck zone={timeZone} cookie={jar.get(TZ_COOKIE)?.value} />
-      <AppBar menu={menu} newNotes={newNotes} />
+      <ZoneCheck zone={timeZone} cookie={cookieZone} />
+      <AppBar menu={menu} bell={<Bell items={unread} quiet={characterSvg("the-locker", "exhausted")} />} />
       <Revalidate stamp={crypto.randomUUID()} />
+      <ReadTracker ids={unread.map((u) => u.id)} />
+      {plan && (
+        <>
+          {missing.length > 0 && !timedOut && startedAt && <DiaryPoll until={startedAt.getTime() + FIRST_DIARY_MS + 2_000} />}
+          <DiaryAnnouncer ready={feed.days.map((d) => dayHeading(d.day, now, timeZone))} done={!missing.length} />
+        </>
+      )}
       <main className="stack">
         <h1 className="sr-only">From the Gym</h1>
         {tokenFailed ? (
@@ -169,8 +204,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
             />
           </Erased>
         )}
-        {/* Without the history, "0 workouts" would be a lie: the notes above say why. */}
-        {(logbook.workoutCount > 0 || !(tokenFailed || syncError)) && <Logbook {...logbook} pages={diary.pages} pagesTotal={diary.total} timeZone={timeZone} />}
+        {diary}
       </main>
     </>
   );
@@ -183,7 +217,7 @@ export default function Home({ searchParams }: { searchParams: Params }) {
         <>
           <AppBar />
           <main className="stack">
-            <LoadingStack />
+            <LoadingLocker />
             {/* Streaming swaps this fallback with a script: without JS it never goes, so the way in is here. */}
             <noscript>
               <p>Your logbook needs JavaScript to open.</p>

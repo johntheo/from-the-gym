@@ -273,14 +273,17 @@ export function openRouterLlm(key = process.env.OPENROUTER_API_KEY, model = proc
   };
 }
 
+/** Saves the texts on the lifter's diary `day` ("YYYY-MM-DD" in their zone, src/lib/days.ts). Returns their ids. */
 export async function saveWritings(
   lifterId: string,
   written: Written[],
-  { workoutId, demo }: { workoutId?: string; demo?: boolean } = {},
+  { day, workoutId, demo }: { day: string; workoutId?: string; demo?: boolean },
   conn: Pick<typeof db, "insert"> = db,
-) {
-  if (!written.length) return;
-  await conn.insert(entries).values(
-    written.map(({ casting: { fact, type, character, role }, kind, text, source }) => ({ lifterId, kind, fact, type, character, role, text, source, workoutId, demo })),
-  );
+): Promise<string[]> {
+  if (!written.length) return [];
+  const rows = await conn
+    .insert(entries)
+    .values(written.map(({ casting: { fact, type, character, role }, kind, text, source }) => ({ lifterId, kind, fact, type, character, role, text, source, workoutId, demo, day })))
+    .returning({ id: entries.id });
+  return rows.map((r) => r.id);
 }

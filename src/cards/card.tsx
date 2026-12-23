@@ -11,7 +11,8 @@ import { dayOf } from "@/lib/zone";
 
 export const FORMATS = ["1x1", "9x16"] as const;
 export type CardFormat = (typeof FORMATS)[number];
-export type CardEntry = { text: string; character: string; role: string; createdAt: Date; timeZone?: string };
+/** `kind` "note": a recado's card, a slip taped to the locker with a NOTE stamp instead of a ruled diary page. */
+export type CardEntry = { kind?: "entry" | "note"; text: string; character: string; role: string; createdAt: Date; timeZone?: string };
 
 // Tokens from docs/brand/ui-identity.md (Satori can't read CSS variables, so the values are repeated here).
 const INK = "#1D2A4A";
@@ -23,6 +24,7 @@ const RULE = "#D8CDB4";
 const TAPE = "#E9D9A6"; // --tape (#58)
 const SHADOW_NOTE = "0 1px 0 rgba(0,0,0,0.15), 0 6px 14px -6px rgba(0,0,0,0.45)";
 export const TAPE_TEXT = "What does your gym think?";
+export const NOTE_TAPE_TEXT = "My gym left me a note.";
 const LOGO_RATIO = 381.96 / 92; // viewBox of brand/logo-lockup-horizontal-on-dark.svg
 
 // Everything in card pixels. The note is the paper; the locker green shows around it and holds the logo.
@@ -129,6 +131,9 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
   const rules = Array.from({ length: Math.floor((L.note.bottom - L.rulesFrom) / line) + 1 }, (_, i) => L.rulesFrom + i * line);
   const textWidth = L.width - L.left - L.right;
+  const note = entry.kind === "note";
+  // "LEFT DEC 23": the day it was left, in the lifter's zone.
+  const left = entry.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: entry.timeZone ?? "UTC" }).toUpperCase();
 
   return new ImageResponse(
     (
@@ -142,17 +147,38 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
           {rules.map((y) => (
             <div key={y} style={{ position: "absolute", left: 0, right: 0, top: y - L.note.top, height: 2, background: RULE }} />
           ))}
-          <div style={{ position: "absolute", left: L.left - BORDER - 24, top: 0, bottom: 0, width: 2, background: RED }} />
+          {!note && <div style={{ position: "absolute", left: L.left - BORDER - 24, top: 0, bottom: 0, width: 2, background: RED }} />}
         </div>
+        {/* A note is taped to the locker door, a corner each side; a diary page has the red margin instead. */}
+        {note &&
+          [
+            { left: BORDER - 30, rotate: -9 },
+            { left: L.width - BORDER - 140, rotate: 7 },
+          ].map(({ left: x, rotate }) => (
+            <div key={x} style={{ position: "absolute", left: x, top: L.note.top - 14, width: 170, height: 54, background: TAPE, transform: `rotate(${rotate}deg)` }} />
+          ))}
+        {/* The red rubber stamp: the kind of paper, said once. */}
+        {note && (
+          <div
+            style={{
+              position: "absolute", right: BORDER + 40, top: L.note.top + 40, display: "flex", flexDirection: "column", alignItems: "center",
+              border: `5px solid ${RED}`, borderRadius: 6, color: RED, padding: "8px 22px 6px", transform: "rotate(8deg)", fontFamily: "Special Elite",
+            }}
+          >
+            <div style={{ fontSize: 52, lineHeight: 1, letterSpacing: "0.28em", marginRight: "-0.28em" }}>NOTE</div>
+            <div style={{ fontSize: 22, letterSpacing: "0.14em", marginTop: 4 }}>{`LEFT ${left}`}</div>
+          </div>
+        )}
 
         <div style={{ position: "absolute", left: L.left, width: textWidth, top: L.artTop, display: "flex", alignItems: "center", gap: 32 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
           <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={L.art} height={L.art} alt="" />
           <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{dayOf(entry.createdAt, entry.timeZone)}</div>
-            <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
+            {!note && <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{dayOf(entry.createdAt, entry.timeZone)}</div>}
+            <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: note ? 0 : 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
               {(character?.name ?? entry.character).toUpperCase()}
             </div>
+            {note && <div style={{ fontFamily: "Special Elite", fontSize: Math.round(L.name * 0.7), marginTop: 8, color: INK_MUTED }}>Left in your locker</div>}
           </div>
         </div>
 
@@ -190,7 +216,7 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
               fontFamily: "Special Elite", fontSize: L.tape, borderRadius: 2, boxShadow: SHADOW_NOTE,
             }}
           >
-            {TAPE_TEXT}
+            {note ? NOTE_TAPE_TEXT : TAPE_TEXT}
           </div>
         </div>
 

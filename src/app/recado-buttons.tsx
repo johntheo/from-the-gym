@@ -3,7 +3,6 @@
 import { track } from "@vercel/analytics";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { NOTES_READ_COOKIE } from "@/lib/notes-read";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 // Both components below re-check the subscription when the other one changes it.
@@ -96,7 +95,7 @@ const MESSAGES: Record<Push, string> = {
   expired: "Your gym lost your number. Tap Let your gym text you to get texts again.",
 };
 
-/** The demo "Get a note now", on /notes. Turning texts on and off is the menu's switch (TextsSwitch). */
+/** The demo "Get a note now", a row in the menu under the texts switch. The note lands on today's page and on the bell. */
 export function RecadoButtons() {
   const router = useRouter();
   const [push] = usePush();
@@ -113,12 +112,13 @@ export function RecadoButtons() {
       if (res.status === 429) return setStatus("Give your gym a moment. It just wrote to you.");
       const conflict = res.status === 409 && ((await res.clone().json()) as { error?: string }).error;
       if (conflict === "reconnect hevy") return setStatus("Reconnect Hevy first. Your gym can't read you right now.");
+      if (conflict === "day full") return setStatus("Today's page is full. Three notes a day, tops. Try again tomorrow.");
       // Nothing to write about yet: trying again won't change that until a new workout lands, so the button goes quiet.
       if (conflict === "no facts yet") return setQuiet(true), setStatus(NO_FACTS);
       if (!res.ok) throw new Error(String(res.status));
       const { pushed } = (await res.json()) as { pushed: number };
       if (pushed > 0) setStatus("Sent. Check your notifications.");
-      else setStatus(push === "on" ? "Your phone didn't pick up. Left in your notes below." : "Left in your notes below.");
+      else setStatus(push === "on" ? "Your phone didn't pick up. Left on today's page." : "Left on today's page.");
       router.refresh();
     } catch {
       setStatus("Your gym couldn't write right now. Try again.");
@@ -128,27 +128,18 @@ export function RecadoButtons() {
   }
 
   return (
-    <div className="recado-actions">
-      <span className="try">
-        {/* aria-disabled, not disabled: it stays in the Tab order and the status says why. */}
-        <button type="button" className="plain" onClick={quiet ? undefined : sendNow} disabled={busy} aria-disabled={quiet || undefined} aria-describedby={quiet ? statusId : undefined}>
-          Get a note now
-        </button>
-        <span className="muted">try it</span>
-      </span>
-      <p className="muted" role="status" id={statusId}>
-        {status || (push === "on" || push === "loading" ? "" : MESSAGES[push] || "Texts are off. Turn them on in the menu.")}
-      </p>
-    </div>
+    <>
+      {/* aria-disabled, not disabled: it stays in the Tab order and the status says why. */}
+      <button type="button" className="row" onClick={quiet ? undefined : sendNow} aria-busy={busy} aria-disabled={quiet || busy || undefined} aria-describedby={statusId}>
+        <span className="row-text">
+          <span className="row-title">Get a note now</span>
+          <span className="row-sub" role="status" id={statusId}>
+            {busy ? "Your gym is writing…" : status || "Your gym leaves one on today's page. Try it."}
+          </span>
+        </span>
+      </button>
+    </>
   );
-}
-
-/** Tells the server this browser has read the recados up to `at` (the newest one's time), for "new" and the menu count. */
-export function MarkNotesRead({ at }: { at: number }) {
-  useEffect(() => {
-    document.cookie = `${NOTES_READ_COOKIE}=${at}; path=/; max-age=31536000; samesite=lax`;
-  }, [at]);
-  return null;
 }
 
 /** "Let your gym text you" as a switch, in the menu sheet. Off where this browser can't get texts, with the reason. */
@@ -180,7 +171,7 @@ export function TextsSwitch() {
     }
   }
 
-  const line = error || (on ? "On. At most one note a day, never at night." : push === "expired" ? MESSAGES.expired : can || push === "loading" ? "Off. Your notes still land in the menu." : MESSAGES[push]);
+  const line = error || (on ? "On. At most one note a day, never at night." : push === "expired" ? MESSAGES.expired : can || push === "loading" ? "Off. Your notes still land on your board." : MESSAGES[push]);
   return (
     <div className="row switch-row">
       <span className="row-text">

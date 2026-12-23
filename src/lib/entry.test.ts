@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { like } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { entries, lifters, pushSubscriptions } from "@/db/schema";
@@ -39,10 +39,15 @@ describe("lifterEntry", () => {
     expect(await lifterZone(zoned, "Asia/Tokyo")).toBe("America/Sao_Paulo");
     expect(await lifterZone(plain, "Asia/Tokyo")).toBe("Asia/Tokyo");
     expect(await lifterZone(plain)).toBe("UTC");
+    // No request (webhook): the zone the last home visit saved.
+    await db.update(lifters).set({ timeZone: "Asia/Tokyo" }).where(eq(lifters.id, plain));
+    expect(await lifterZone(plain)).toBe("Asia/Tokyo");
+    expect(await lifterZone(plain, "America/Los_Angeles")).toBe("America/Los_Angeles");
+    await db.update(lifters).set({ timeZone: null }).where(eq(lifters.id, plain));
   });
 
-  it("a recado (kind note) has no page: null", async () => {
+  it("a recado (kind note) has a card too: found, with its kind", async () => {
     const [note] = await db.insert(entries).values({ ...row, lifterId: plain, kind: "note" }).returning();
-    expect(await lifterEntry(signSession(plain), note.id)).toBeNull();
+    expect(await lifterEntry(signSession(plain), note.id)).toMatchObject({ id: note.id, kind: "note" });
   });
 });

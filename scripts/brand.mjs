@@ -24,6 +24,15 @@ header.writeUInt32LE(ico32.length, 14);
 header.writeUInt32LE(22, 18); // image data offset
 await writeFile(new URL("favicon.ico", pub), Buffer.concat([header, ico32]));
 
+// Notification badge (Android): white silhouette on transparent, only the alpha counts. The note from the logo,
+// fold and dumbbell cut out.
+const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="126 106 260 300"><mask id="m"><g transform="rotate(-6 256 256)">
+  <path d="M146 126 H316 L366 176 V386 H146 Z" fill="#fff"/><path d="M316 126 V176 H366 Z" fill="#000"/>
+  <g stroke="#000" stroke-width="14" stroke-linecap="round"><line x1="226" y1="268" x2="318" y2="264"/></g>
+  <rect x="214" y="236" width="20" height="62" rx="6"/><rect x="310" y="232" width="20" height="62" rx="6"/></g></mask>
+  <rect x="0" y="0" width="512" height="512" fill="#fff" mask="url(#m)"/></svg>`;
+await writeFile(new URL("badge-72.png", pub), await sharp(Buffer.from(badge), { density: 72 * 2 }).resize(72, 72, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer());
+
 // OG image, 1200x630: the note on the left, handwritten wordmark on the right.
 const css = await (await fetch("https://fonts.googleapis.com/css2?family=Caveat:wght@700")).text();
 const fontUrl = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];

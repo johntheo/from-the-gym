@@ -11,7 +11,7 @@ import { openRouterLlm, saveWritings, write, type Llm, type Written } from "@/wr
 import { canSend, trigger, type Trigger } from "./rules";
 
 export type Subscription = { endpoint: string; keys: { p256dh: string; auth: string } };
-export type Payload = { title: string; body: string };
+export type Payload = { title: string; body: string; url: string };
 /** Sends one push; resolves to the HTTP status from the push service. */
 export type Push = (sub: Subscription, payload: Payload) => Promise<number>;
 
@@ -43,6 +43,11 @@ export async function saveSubscription(lifterId: string, sub: Subscription, time
     .insert(pushSubscriptions)
     .values({ endpoint: sub.endpoint, ...row })
     .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: row });
+}
+
+/** "Stop the texts": forgets this browser's subscription, only if it is the lifter's own. */
+export async function removeSubscription(lifterId: string, endpoint: string) {
+  await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.lifterId, lifterId), eq(pushSubscriptions.endpoint, endpoint)));
 }
 
 /** Real Web Push with the VAPID keys. Without them nothing is sent (the recado still lands in the caixa). */
@@ -90,7 +95,8 @@ export async function sendRecado(
 
   const recado = await write(casting, facts, "note", llm);
   await saveWritings(lifterId, [recado]);
-  const payload = { title: CAST.find((c) => c.id === casting.character)!.name, body: recado.text };
+  // The tap opens the caixa de recados (id="notes" on page.tsx).
+  const payload = { title: CAST.find((c) => c.id === casting.character)!.name, body: recado.text, url: "/#notes" };
   await Promise.all(
     subs.map(async (s) => {
       const status = await push({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload).catch((err) => {

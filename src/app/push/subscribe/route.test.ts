@@ -1,0 +1,50 @@
+import { eq, like } from "drizzle-orm";
+import { NextRequest } from "next/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { lifters, pushSubscriptions } from "@/db/schema";
+import { SESSION_COOKIE, signSession } from "@/lib/session";
+import { DELETE, POST } from "./route";
+
+const BASE = "http://localhost:3000";
+const sub = (id: string) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${id}`, keys: { p256dh: "p", auth: "a" } });
+const req = (method: string, body: unknown, lifterId?: string) =>
+  new NextRequest(`${BASE}/push/subscribe`, {
+    method,
+    headers: { "content-type": "application/json", ...(lifterId && { cookie: `${SESSION_COOKIE}=${signSession(lifterId)}` }) },
+    body: JSON.stringify(body),
+  });
+const subsOf = (lifterId: string) => db.select().from(pushSubscriptions).where(eq(pushSubscriptions.lifterId, lifterId));
+
+let me = "";
+let other = "";
+beforeAll(async () => {
+  vi.stubEnv("SESSION_SECRET", "session-secret-de-teste");
+  const rows = await db
+    .insert(lifters)
+    .values(["a", "b"].map((x) => ({ hevyUserId: `subtest-${Date.now()}-${x}`, username: x, accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })))
+    .returning({ id: lifters.id });
+  [me, other] = rows.map((r) => r.id);
+});
+afterAll(async () => {
+  await db.delete(lifters).where(like(lifters.hevyUserId, "subtest-%"));
+  vi.unstubAllEnvs();
+});
+
+describe("/push/subscribe", () => {
+  it("liga e desliga os textos deste navegador", async () => {
+    expect((await POST(req("POST", { subscription: sub(me), timeZone: "America/Sao_Paulo" }, me))).status).toBe(200);
+    expect(await subsOf(me)).toMatchObject([{ endpoint: sub(me).endpoint, timeZone: "America/Sao_Paulo" }]);
+
+    expect((await DELETE(req("DELETE", { endpoint: sub(me).endpoint }, me))).status).toBe(200);
+    expect(await subsOf(me)).toHaveLength(0);
+  });
+
+  it("não apaga a assinatura de outro lifter nem aceita sem sessão", async () => {
+    await POST(req("POST", { subscription: sub(other), timeZone: "UTC" }, other));
+    expect((await DELETE(req("DELETE", { endpoint: sub(other).endpoint }, me))).status).toBe(200);
+    expect(await subsOf(other)).toHaveLength(1);
+    expect((await DELETE(req("DELETE", { endpoint: sub(other).endpoint }))).status).toBe(401);
+    expect((await DELETE(req("DELETE", {}, me))).status).toBe(400);
+  });
+});

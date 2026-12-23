@@ -7,8 +7,8 @@ import { entries, lifters } from "@/db/schema";
 import { encrypt } from "@/lib/crypto";
 import { signSession } from "@/lib/session";
 
-const cookie = vi.hoisted(() => ({ value: "" }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: cookie.value }) }) }));
+const cookie = vi.hoisted(() => ({ value: "", read: "" }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => ({ value: name === "ftg_notes_read" ? cookie.read : cookie.value }) }) }));
 // RecadoButtons asks for the router; there's none in a static render.
 vi.mock("next/navigation", async (orig) => ({ ...(await orig<typeof import("next/navigation")>()), useRouter: () => ({ refresh() {} }) }));
 const { default: NotesPage, Notes } = await import("./page");
@@ -26,6 +26,7 @@ beforeEach(async () => {
     .returning({ id: lifters.id });
   lifterId = l.id;
   cookie.value = signSession(lifterId);
+  cookie.read = "";
 });
 
 afterEach(async () => {
@@ -65,6 +66,15 @@ it("sem ?since= (veio do push): usa o lastSeenAt; since inválido é ignorado", 
   await note("Fresh one.", new Date("2026-12-21T12:00:00Z"));
   for (const since of [undefined, "abc"])
     expect(renderToStaticMarkup(await Notes({ searchParams: Promise.resolve({ since }) }))).toContain("· new");
+});
+
+it("lidos no /notes (cookie): o new some, mesmo recarregando um ?since= antigo ou vindo do push (QA 41)", async () => {
+  await note("Fresh one.", new Date("2026-12-21T12:00:00Z"));
+  const old = String(new Date("2026-12-20T00:00:00Z").getTime());
+  const first = renderToStaticMarkup(await Notes({ searchParams: Promise.resolve({ since: old }) }));
+  expect(first).toContain("· new");
+  cookie.read = String(new Date("2026-12-21T12:00:00Z").getTime());
+  for (const since of [old, undefined]) expect(renderToStaticMarkup(await Notes({ searchParams: Promise.resolve({ since }) }))).not.toContain("· new");
 });
 
 it("sem recados: o Locker diz que ainda não há nenhum", async () => {

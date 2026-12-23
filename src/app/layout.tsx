@@ -19,7 +19,8 @@ export const metadata: Metadata = {
 };
 
 // The browser bar matches the AppBar (--locker-deep); same value as manifest.theme_color.
-export const viewport: Viewport = { themeColor: "#243C30" };
+// cover: the green reaches under the notch; the AppBar and the sheets pad themselves with env(safe-area-inset-*).
+export const viewport: Viewport = { themeColor: "#243C30", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -4,12 +4,13 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { lifterZone } from "@/lib/entry";
 import { getLifter } from "@/lib/hevy-oauth";
+import { NOTES_READ_COOKIE, notesReadAt } from "@/lib/notes-read";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { TZ_COOKIE } from "@/lib/zone";
 import { recados } from "@/logbook/logbook";
 import { AppBar } from "../app-bar";
 import { LoadingStack, LooseNote, NoteStack } from "../logbook-view";
-import { RecadoButtons } from "../recado-buttons";
+import { MarkNotesRead, RecadoButtons } from "../recado-buttons";
 
 export const metadata: Metadata = { title: "Notes left for you · From the Gym" };
 
@@ -17,21 +18,23 @@ type Params = Promise<{ since?: string }>;
 
 /**
  * The caixa de recados: what the gym said while the lifter was away. A push notification opens it. No call to Hevy here.
- * "new" = after `since`, the lastSeenAt the home read before markSeen (its menu links here with it); from a push, lastSeenAt itself.
+ * "new" = after `since` (the home's menu links here with what it counted from; from a push, lastSeenAt) and after the last read here
+ * (cookie, set once this page shows): so reading clears it, and a reloaded ?since= can't keep them new.
  */
 export async function Notes({ searchParams }: { searchParams: Params }) {
   const jar = await cookies();
   const lifterId = verifySession(jar.get(SESSION_COOKIE)?.value);
   const lifter = lifterId ? await getLifter(lifterId) : null;
   if (!lifter) redirect("/");
-  const since = Number((await searchParams).since);
+  const { since } = await searchParams;
   const [inbox, timeZone] = await Promise.all([recados(lifter.id), lifterZone(lifter.id, jar.get(TZ_COOKIE)?.value)]);
   return (
     <>
       <div className="note">
         <RecadoButtons />
       </div>
-      {inbox.length ? <NoteStack notes={inbox} timeZone={timeZone} since={Number.isFinite(since) && since > 0 ? new Date(since) : lifter.lastSeenAt} /> : <LooseNote role="forgotten" text="No notes yet. When your gym misses you, it'll leave one here." />}
+      {inbox.length > 0 && <MarkNotesRead at={inbox[0].createdAt.getTime()} />}
+      {inbox.length ? <NoteStack notes={inbox} timeZone={timeZone} since={notesReadAt(since ?? lifter.lastSeenAt, jar.get(NOTES_READ_COOKIE)?.value)} /> : <LooseNote role="forgotten" text="No notes yet. When your gym misses you, it'll leave one here." />}
     </>
   );
 }

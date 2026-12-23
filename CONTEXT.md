@@ -17,8 +17,12 @@ Quem escreve no diário, sempre com a mesma voz: um equipamento (The Crunch Mach
 _Avoid_: bot, mascote, avatar
 
 **Elenco**:
-O conjunto de personagens de um lifter, cada um com um papel fixo (grudento, ex magoado, noir, exausto…).
+O conjunto de personagens que aparecem para um lifter, escolhidos pelos equipamentos e músculos que ele realmente usa.
 _Avoid_: cast, time
+
+**Papel**:
+A voz que um personagem assume numa entrada, definida pelo tipo de fato (grudento, ex magoado, esquecido, noir, exausto, passivo-agressivo).
+_Avoid_: persona, humor, tom
 
 **Escalação**:
 A atribuição de cada fato a um personagem do elenco.

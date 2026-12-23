@@ -1,3 +1,15 @@
+"use client";
+
+import type { KeyboardEvent } from "react";
+
+/** Esc closes an open warning and puts focus back on its summary (native <details> ignores Esc). */
+export function closeOnEscape(e: KeyboardEvent<HTMLDetailsElement>) {
+  const details = e.currentTarget;
+  if (e.key !== "Escape" || !details.open) return;
+  details.open = false;
+  details.querySelector("summary")?.focus();
+}
+
 /**
  * Destructive action with a confirmation step. The first press only opens the warning
  * (native <details>: keyboard and screen readers get it for free, works without JS);
@@ -6,7 +18,7 @@
  */
 export function ConfirmDelete({ action, label, warning, confirm }: { action: string; label: string; warning: string; confirm: string }) {
   return (
-    <details className="confirm" name="danger">
+    <details className="confirm" name="danger" onKeyDown={closeOnEscape}>
       {/* Open, the summary reads "Cancel"; display:none keeps the hidden label out of the accessible name. */}
       <summary className="danger">
         <span className="if-closed">{label}</span>

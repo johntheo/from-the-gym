@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ConfirmDelete } from "./confirm-delete";
+import { closeOnEscape, ConfirmDelete } from "./confirm-delete";
 
 const html = renderToStaticMarkup(
   <ConfirmDelete action="/erase" label="Erase my data" warning="It can't be undone." confirm="Yes, erase my data" />,
@@ -21,5 +21,26 @@ describe("ConfirmDelete", () => {
 
   it("is a disclosure, not a window.confirm", () => {
     expect(html).not.toMatch(/confirm\(|onclick/i);
+  });
+});
+
+describe("Esc", () => {
+  const details = (open: boolean) => {
+    const summary = { focused: false, focus() { this.focused = true; } };
+    return { open, summary, querySelector: () => summary };
+  };
+  it("fecha a confirmação aberta e devolve o foco ao summary", () => {
+    const d = details(true);
+    closeOnEscape({ key: "Escape", currentTarget: d } as never);
+    expect(d.open).toBe(false);
+    expect(d.summary.focused).toBe(true);
+  });
+  it("outras teclas, ou fechada, não mexem", () => {
+    const d = details(true);
+    closeOnEscape({ key: "Enter", currentTarget: d } as never);
+    expect(d.open).toBe(true);
+    const closed = details(false);
+    closeOnEscape({ key: "Escape", currentTarget: closed } as never);
+    expect(closed.summary.focused).toBe(false);
   });
 });

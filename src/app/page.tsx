@@ -163,7 +163,22 @@ export default function Home({ searchParams }: { searchParams: Params }) {
     <main>
       <h1>From the Gym</h1>
       <p className="subtitle">Your gym keeps a diary about you.</p>
-      <Suspense fallback={<LockerNote role="noir" text="Your gym is reading your logbook. Every set. Every skipped Monday." />}>
+      <Suspense
+        fallback={
+          <>
+            <LockerNote role="noir" text="Your gym is reading your logbook. Every set. Every skipped Monday." />
+            {/* Streaming swaps this fallback with a script: without JS it never goes, so the way in is here. */}
+            <noscript>
+              <p>Your logbook needs JavaScript to open.</p>
+              <p>
+                <a className="tape" href="/oauth/connect">
+                  Connect Hevy
+                </a>
+              </p>
+            </noscript>
+          </>
+        }
+      >
         <Connection searchParams={searchParams} />
       </Suspense>
       <footer>

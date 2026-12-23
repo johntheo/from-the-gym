@@ -55,7 +55,8 @@
   cursor: pointer;
 }
 
-.attach:disabled {
+.attach:disabled,
+.attach[aria-disabled="true"] {
   cursor: default;
   color: var(--ink-muted);
   box-shadow: none;

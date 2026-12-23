@@ -147,3 +147,13 @@ it("prerender do App Shell (connection nunca resolve): não chama a Hevy, nem na
   await new Promise((r) => setTimeout(r, 200));
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("sem JS (o streaming do Suspense não troca o fallback): o fallback já traz o Connect Hevy num <noscript>", () => {
+  const find = (node: ReactNode): ReactElement<{ fallback: ReactNode }> | undefined => {
+    if (Array.isArray(node)) return node.map(find).find(Boolean);
+    if (!isValidElement<{ children?: ReactNode; fallback?: ReactNode }>(node)) return undefined;
+    return "fallback" in node.props ? (node as ReactElement<{ fallback: ReactNode }>) : find(node.props.children);
+  };
+  const fallback = renderToStaticMarkup(find(Home({ searchParams: Promise.resolve({}) }))!.props.fallback);
+  expect(fallback).toMatch(/<noscript>.*<a class="tape" href="\/oauth\/connect">Connect Hevy<\/a>.*<\/noscript>/);
+});

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 vi.stubEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", "BKey");
-const { detect } = await import("./recado-buttons");
+const { detect, sharedDetect } = await import("./recado-buttons");
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,9 +21,9 @@ it("servidor ainda manda: on (Stop the texts)", async () => {
   expect(await detect()).toBe("on");
 });
 
-it("servidor desistiu (404/410 ou Erase): off, com a opção de ligar de novo, e larga a assinatura velha", async () => {
+it("servidor desistiu (404/410 ou Erase): expired (diz que perdeu o número, o switch liga de novo) e larga a assinatura velha", async () => {
   const unsubscribe = browser("off");
-  expect(await detect()).toBe("off");
+  expect(await detect()).toBe("expired");
   expect(unsubscribe).toHaveBeenCalledOnce();
 });
 
@@ -37,4 +37,11 @@ it("sem resposta do servidor: confia no navegador", async () => {
   browser("on");
   vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("offline"))));
   expect(await detect()).toBe("on");
+});
+
+it("os dois componentes (switch e Get a note now) dividem um detect só: um GET, um unsubscribe", async () => {
+  const unsubscribe = browser("off");
+  expect(await Promise.all([sharedDetect(), sharedDetect()])).toEqual(["expired", "expired"]);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(unsubscribe).toHaveBeenCalledOnce();
 });

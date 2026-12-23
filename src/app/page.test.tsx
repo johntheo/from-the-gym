@@ -43,6 +43,8 @@ const findByText = (node: ReactNode, text: string): ReactElement | undefined => 
 
 let lifterId: string;
 /** Só o <main>: a folha do menu (um <dialog> fechado) também está no HTML. */
+// A workout with no exercises: no facts, so the Logbook keeps the bilhetes the test wrote.
+const bare = { id: "w1", title: "", start_time: "2026-11-01T12:00:00Z", end_time: "2026-11-01T13:00:00Z", exercises: [] };
 const main = (html: string) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 const entry = (fields: Partial<typeof entries.$inferInsert> = {}) =>
   db.insert(entries).values({ lifterId, kind: "entry", fact: "f", type: "t", character: "the-barbell", role: "noir", text: "100 kg for 5.", source: "fallback", ...fields });
@@ -152,7 +154,7 @@ it("sem sessão: o menu traz Connect Hevy, o exemplo e Privacy, e diz que não �
 
 describe("logado, com páginas", () => {
   it("a barra e o primeiro bilhete, sem título nem texto no meio; cada bilhete tem Share e não é link", async () => {
-    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: {} });
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
     await entry({ createdAt: new Date("2026-11-30T12:00:00Z") });
     await entry({ character: "the-flat-bench", createdAt: new Date("2026-11-23T12:00:00Z") });
     const html = await render();
@@ -168,7 +170,7 @@ describe("logado, com páginas", () => {
   });
 
   it("páginas do webhook na mesma pilha: a mais nova primeiro, com a data; o trio \"Your first page\" no fim", async () => {
-    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: {} });
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
     await entry({ text: "First trio.", createdAt: new Date("2026-11-01T12:00:00Z") });
     await entry({ text: "Older page.", workoutId: "w-a", createdAt: new Date("2026-11-20T12:00:00Z") });
     await entry({ text: "Newest page.", workoutId: "w-b", createdAt: new Date("2026-11-30T23:30:00Z") });
@@ -176,20 +178,20 @@ describe("logado, com páginas", () => {
     const at = (t: string) => m.indexOf(t);
     expect(at("Newest page.")).toBeGreaterThan(-1);
     expect(at("Newest page.")).toBeLessThan(at("Older page."));
-    expect(at("Older page.")).toBeLessThan(at("First trio."));
+    expect(at("Older page.")).toBeLessThan(at("Your first page"));
     // A <time> the browser rewrites in the lifter's zone (the server says UTC).
     expect(m).toContain('<time dateTime="2026-11-30T23:30:00.000Z">Mon, Nov 30</time>');
-    expect(m.match(/Share<\/span><\/button>/g)).toHaveLength(3);
+    expect(m.match(/<time /g)).toHaveLength(2); // one date per page; the trio says "Your first page"
     expect(m).not.toContain("newest pages");
   });
 
   it("mais de 12 páginas: mostra as 12 mais novas e diz isso", async () => {
-    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: {} });
-    for (let i = 0; i < 13; i++) await entry({ text: `Page ${i}.`, workoutId: `w-${i}`, createdAt: new Date(Date.UTC(2026, 10, 1 + i)) });
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
+    for (let i = 0; i < 13; i++) await entry({ text: `Page ${String.fromCharCode(65 + i)}.`, workoutId: `w-${i}`, createdAt: new Date(Date.UTC(2026, 10, 1 + i)) });
     const m = main(await render());
     expect(m).toContain("Showing your 12 newest pages.");
-    expect(m).toContain("Page 12.");
-    expect(m).not.toContain("Page 0.");
+    expect(m).toContain("Page M.");
+    expect(m).not.toContain("Page A.");
   });
 
   it("o menu tem recados, textos, dados, Privacy, Erase e Disconnect; nada disso fica na página", async () => {

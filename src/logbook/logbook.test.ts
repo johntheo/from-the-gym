@@ -62,6 +62,21 @@ describe("ensureLogbook", () => {
     await db.delete(lifters).where(eq(lifters.id, id));
   });
 
+  it("página do webhook antes da primeira visita: o Logbook ainda sai inteiro", async () => {
+    const [{ id }] = await db
+      .insert(lifters)
+      .values({ hevyUserId: `logbook-${crypto.randomUUID()}`, username: "ghost", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
+      .returning({ id: lifters.id });
+    await db.insert(workouts).values(januaryGhost.workouts.map((w) => ({ lifterId: id, id: w.id, startTime: new Date(w.start_time), data: w })));
+    await db.insert(entries).values({ lifterId: id, kind: "entry", fact: "longestGap", type: "longestGap", character: "the-locker", role: "noir", text: "From the webhook.", source: "fallback", workoutId: "from-webhook" });
+
+    const { entries: logbook } = await ensureLogbook(id, null);
+    expect(logbook).toHaveLength(3);
+    expect(logbook.map((e) => e.text)).not.toContain("From the webhook.");
+
+    await db.delete(lifters).where(eq(lifters.id, id));
+  });
+
   it("conta vazia: nada escrito", async () => {
     const [{ id }] = await db
       .insert(lifters)

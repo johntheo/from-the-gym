@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
-import { getAccessToken, markTokenFailed, TokenRejected } from "./hevy-oauth";
+import { getAccessToken, HEVY_TIMEOUT_MS, markTokenFailed, TokenRejected } from "./hevy-oauth";
 
 // The env override points local manual tests at a fake Hevy (never set it in production).
 export const HEVY_API_URL = process.env.HEVY_API_URL || "https://api.hevyapp.com";
@@ -22,7 +22,7 @@ async function getAll<T>(token: string, path: string, key: string, pageSize: num
     for (const [k, v] of Object.entries({ ...params, page: String(page), pageSize: String(pageSize) })) {
       url.searchParams.set(k, v);
     }
-    const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+    const res = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(HEVY_TIMEOUT_MS) });
     // shortcut: tratamos 404 como "acabaram as páginas"; confirmar com a API real quando tivermos o client ID.
     if (res.status === 404) break;
     // 401 com access token ainda dentro da validade: o lifter revogou o acesso na Hevy.

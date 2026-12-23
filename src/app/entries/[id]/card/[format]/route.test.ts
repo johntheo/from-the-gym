@@ -52,7 +52,8 @@ describe("GET /entries/:id/card/:format", () => {
       const res = await get(entryId, format, owner);
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("image/png");
-      expect(res.headers.get("cache-control")).toContain("private");
+      // Not kept in the browser cache: after Erase the same URL must be a 404, not yesterday's card.
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
     }
   }, 30_000);
 

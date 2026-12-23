@@ -44,11 +44,13 @@ beforeEach(async () => {
       accessToken: encrypt("a"),
       refreshToken: encrypt("r"),
       accessTokenExpiresAt: new Date(Date.now() + 3600_000),
-      syncedAt: new Date(), // sync no after() (mock), sem chamar a Hevy
+      syncedAt: new Date(),
     })
     .returning({ id: lifters.id });
   lifterId = l.id;
   cookie.value = signSession(lifterId);
+  // Nunca a Hevy de verdade: por padrão, nenhum evento novo.
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ page: 1, page_count: 0, events: [] })));
 });
 
 afterEach(async () => {
@@ -84,6 +86,22 @@ it("token recusado: bilhete com título e botão, primeiro na página, e conta o
   expect(html).not.toContain('role="alert"');
   expect(html).toContain("Hevy stopped answering for jane_lifts.");
   expect(html).not.toContain("Connected to Hevy as");
+});
+
+describe("já sincronizado, a Hevy passa a recusar o token", () => {
+  it("o aviso de reconexão aparece já nesta visita, sem a piada de conta vazia", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+    const html = await render();
+    expect(html).toContain("Reconnect Hevy");
+    expect(html).not.toContain("0 workouts");
+  });
+
+  it("Hevy fora do ar não vira aviso: o cache continua aparecendo", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    const html = await render();
+    expect(html).not.toContain("HEVY DIDN&#x27;T ANSWER");
+    expect(html).not.toContain("Reconnect Hevy");
+  });
 });
 
 it("dados apagados: o aviso diz o próximo passo conforme a Hevy está conectada ou não", async () => {
@@ -135,6 +153,17 @@ describe("primeira visita (synced_at null) com a Hevy falhando", () => {
     expect(html).not.toContain('role="alert"');
     expect(html).not.toContain("0 workouts");
     expect(html).not.toContain("Reconnect Hevy");
+  });
+
+  it("duplo clique em Try again: se o outro sync deu certo, mostra o Logbook e não o erro", async () => {
+    await firstVisit();
+    // Este request falha, mas o outro (o primeiro clique) já gravou o sync.
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      await db.update(lifters).set({ syncedAt: new Date() }).where(like(lifters.hevyUserId, "pagetest-%"));
+      return new Response("{}", { status: 503 });
+    }));
+    const html = await render();
+    expect(html).not.toContain("HEVY DIDN&#x27;T ANSWER");
   });
 });
 

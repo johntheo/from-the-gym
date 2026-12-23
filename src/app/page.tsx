@@ -6,8 +6,9 @@ import { characterSvg } from "@/cast/art";
 import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { daysLeft } from "@/lib/retention";
-import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { SESSION_COOKIE, VERSION_COOKIE, verifySession } from "@/lib/session";
 import { lifterZone } from "@/lib/entry";
+import { WRITING_MS, writingSince } from "@/lib/deliveries";
 import { claimFirstDiary, FIRST_DIARY_MS, firstDiaryPlan, writeFirstDiary } from "@/lib/first-diary";
 import { dayHeading } from "@/lib/days";
 import { TZ_COOKIE, validZone } from "@/lib/zone";
@@ -108,15 +109,20 @@ async function Connection({ searchParams }: { searchParams: Params }) {
     after(() => writeFirstDiary(lifter.id, timeZone).catch((err) => console.error("primeiro diário falhou", err)));
   }
   const shownDays = Math.min(Math.max(Number(params.days) || FEED_DAYS, FEED_DAYS), 10 * FEED_DAYS);
-  const [feed, plan, workouts] = await Promise.all([
+  const [feed, plan, workouts, writing] = await Promise.all([
     diaryFeed(lifter.id, shownDays),
     firstRun ? firstDiaryPlan(lifter.id, timeZone, now) : null,
     workoutCount(lifter.id),
+    writingSince(lifter.id, now),
   ]);
   const timedOut = !!startedAt && now.getTime() - startedAt.getTime() > FIRST_DIARY_MS;
   const missing = plan?.days.filter((d) => !d.written) ?? [];
   const pending: Pending[] = missing.map((d, i) => ({ day: d.day, character: d.character, active: i === 0, failed: timedOut }));
   const unread = bellItems(feed.days, now, timeZone);
+  // Polls while a page is on its way: the first diary, or a webhook page that lands after this render (one refresh
+  // from Revalidate wouldn't catch it). The render after it lands has no poll, which stops it.
+  const firstUntil = missing.length && !timedOut && startedAt ? startedAt.getTime() + FIRST_DIARY_MS + 2_000 : 0;
+  const pollUntil = Math.max(firstUntil, writing ? writing.getTime() + WRITING_MS : 0);
 
   const menu = (
     <>
@@ -168,14 +174,10 @@ async function Connection({ searchParams }: { searchParams: Params }) {
     <>
       <ZoneCheck zone={timeZone} cookie={cookieZone} />
       <AppBar menu={menu} bell={<Bell items={unread} quiet={characterSvg("the-locker", "exhausted")} />} />
-      <Revalidate stamp={crypto.randomUUID()} />
+      <Revalidate stamp={crypto.randomUUID()} version={jar.get(VERSION_COOKIE)?.value ?? ""} />
       <ReadTracker ids={unread.map((u) => u.id)} />
-      {plan && (
-        <>
-          {missing.length > 0 && !timedOut && startedAt && <DiaryPoll until={startedAt.getTime() + FIRST_DIARY_MS + 2_000} />}
-          <DiaryAnnouncer ready={feed.days.map((d) => dayHeading(d.day, now, timeZone))} done={!missing.length} />
-        </>
-      )}
+      {pollUntil > 0 && <DiaryPoll until={pollUntil} />}
+      {plan && <DiaryAnnouncer ready={feed.days.map((d) => dayHeading(d.day, now, timeZone))} done={!missing.length} />}
       <main className="stack">
         <h1 className="sr-only">From the Gym</h1>
         {tokenFailed ? (

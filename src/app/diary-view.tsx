@@ -51,7 +51,10 @@ function NoteCard({ note, i, day, timeZone }: { note: Note; i: number; day: stri
       <p className="who" id={`${note.id}-who`}>
         {name}
         {unread && <span className="sr-only">, unread</span>}
-        <span className="sub">{noteMeta(note, timeZone)}</span>
+        {/* The note on its own page (the one its share card and push link to). */}
+        <Link className="sub" href={`/entries/${note.id}`} prefetch={false}>
+          {noteMeta(note, timeZone)}
+        </Link>
       </p>
       <p className="text">
         <Circled text={note.text} />

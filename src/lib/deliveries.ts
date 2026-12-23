@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { webhookDeliveries } from "@/db/schema";
 import { writeDiaryPage } from "./diary";
@@ -18,6 +18,20 @@ const retryable = () =>
       and(isNotNull(webhookDeliveries.lifterId), lt(webhookDeliveries.claimedAt, new Date(Date.now() - STUCK_MS))),
     ),
   );
+
+// How long the home keeps checking for a page the webhook is still writing (the writer answers well within it).
+export const WRITING_MS = 5 * 60_000;
+
+/** When the lifter's newest page still being written (claimed, not done nor failed) started, or null. */
+export async function writingSince(lifterId: string, now = new Date()): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: webhookDeliveries.claimedAt })
+    .from(webhookDeliveries)
+    .where(and(eq(webhookDeliveries.lifterId, lifterId), isNull(webhookDeliveries.failedAt), gt(webhookDeliveries.claimedAt, new Date(now.getTime() - WRITING_MS))))
+    .orderBy(desc(webhookDeliveries.claimedAt))
+    .limit(1);
+  return row?.at ?? null;
+}
 
 /**
  * Takes the workout's page for this try. True for a new workout, or a failed one with tries left (it's then marked as

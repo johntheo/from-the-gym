@@ -4,11 +4,12 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { entries, lifters, workouts } from "@/db/schema";
+import { entries, lifters, webhookDeliveries, workouts } from "@/db/schema";
 import { dayKey } from "@/lib/days";
 import { FEED_DAYS } from "@/logbook/logbook";
 import { encrypt } from "@/lib/crypto";
 import { signSession } from "@/lib/session";
+import { DiaryPoll } from "./diary-client";
 
 const cookie = vi.hoisted(() => ({ value: "", tz: "UTC" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => ({ value: name === "tz" ? cookie.tz : cookie.value }) }) }));
@@ -192,6 +193,8 @@ describe("logado: o diário por dia", () => {
     expect(m).toMatch(/Left in your locker · \d+:\d\d [AP]M/);
     expect(m).toContain(">Send this note</h2>");
     expect(m).toContain(">Send this page</h2>");
+    // Every note opens on its own page.
+    expect(m.match(/<a class="sub" href="\/entries\/[0-9a-f-]{36}">/g)).toHaveLength(3);
   });
 
   it("não lidas: fita \"new\", o leitor de tela ouve \"unread\", o sino conta e lista; lidas não", async () => {
@@ -227,6 +230,23 @@ describe("logado: o diário por dia", () => {
     expect(html).not.toContain("Notes left for you");
     expect(html).not.toContain("/notes");
     expect(main(html)).not.toContain("Get a note now");
+  });
+
+  it("página do webhook ainda sendo escrita: a home confere até ela chegar; escrita (ou falhou), para", async () => {
+    const polls = async () => {
+      const find = (node: ReactNode): boolean =>
+        Array.isArray(node) ? node.some(find) : isValidElement<{ children?: ReactNode }>(node) && (node.type === DiaryPoll || find(node.props.children));
+      return find(await tree());
+    };
+    await db.insert(workouts).values({ lifterId, id: "w1", startTime: new Date(), data: bare });
+    await entry({ text: "Older page.", day: day(1), readAt: read });
+    expect(await polls()).toBe(false);
+    const workoutId = `pagetest-${randomBytes(4).toString("hex")}`;
+    await db.insert(webhookDeliveries).values({ workoutId, lifterId });
+    expect(await polls()).toBe(true);
+    await db.update(webhookDeliveries).set({ lifterId: null }).where(eq(webhookDeliveries.workoutId, workoutId));
+    expect(await polls()).toBe(false);
+    await db.delete(webhookDeliveries).where(eq(webhookDeliveries.workoutId, workoutId));
   });
 
   it("mais dias com nota do que cabem: Earlier days", async () => {

@@ -222,6 +222,10 @@ button.plain.wide { width: 100%; justify-content: center; margin-top: var(--spac
   margin: 0 0 var(--space-1);
 }
 .slip .who .sub, .note .who .sub { display: block; text-transform: none; letter-spacing: 0; font-size: var(--text-xs); color: var(--ink-muted); }
+.slip .who a.sub { padding-block: 4px; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.slip .who a.sub:hover { color: var(--ink); text-decoration-color: currentColor; }
+/* At 160 px the art beside the name leaves it a letter wide: the art goes on top. */
+@media (max-width: 239px) { .slip > [aria-hidden]:not(.new), .note > [aria-hidden] { float: none; display: block; margin-bottom: var(--space-2); } }
 .slip .text, .note .text {
   font: var(--hand-md) / var(--leading-ruled) var(--font-hand);
   margin: 0;
@@ -450,3 +454,8 @@ footer a { display: inline-flex; align-items: center; justify-content: center; m
   .switch::after { transition: none; }
 }
 @keyframes fadein { from { opacity: 0; } }
+
+/* A page the client router kept from before a connect, erase or disconnect: blank until the fresh one is in (QA 50). */
+html.stale body > * {
+  visibility: hidden;
+}

@@ -1,5 +1,16 @@
-import { expect, it } from "vitest";
-import { cleanEvent } from "./analytics";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import { Analytics, cleanEvent } from "./analytics";
+
+const seen = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock("next/navigation", () => ({ usePathname: () => "/entries/x" }));
+vi.mock("@vercel/analytics/react", () => ({ Analytics: (props: Record<string, unknown>) => (seen.push(props), null) }));
+
+it("no 404 de /entries/x (sem params) o route (dp) e o path do pageview também viram /entries/[id]", () => {
+  renderToStaticMarkup(createElement(Analytics));
+  expect(seen.at(-1)).toMatchObject({ route: "/entries/[id]", path: "/entries/[id]" });
+});
 
 it("tira a query e troca o id da entrada por [id]", () => {
   const url = (u: string) => cleanEvent({ type: "pageview", url: u }).url;

@@ -86,6 +86,8 @@ export function textBottom(text: string, size: number, format: CardFormat): numb
 // centered in `room`. 9:16: the room keeps the slip, its tape and stamp out of the top 250 px (Stories UI).
 export const NOTE = {
   left: 120, width: 840, pad: 70, art: 150, head: 150 + 24, bottom: 56, maxSize: 88, minLines: 3,
+  // The NAME stops short of the stamp (QA 55): every cast name fits in 2 lines here, the longest included.
+  name: 36, nameWidth: 336,
   room: { "1x1": { top: 70, bottom: 870 }, "9x16": { top: 290, bottom: 1370 } },
 } as const;
 
@@ -226,17 +228,17 @@ async function noteImage(entry: CardEntry, format: CardFormat, headers?: Headers
           {/* The red rubber stamp: the kind of paper, said once. */}
           <div
             style={{
-              position: "absolute", right: 64, top: 58, display: "flex", flexDirection: "column", alignItems: "center",
-              border: `5px solid ${RED}`, borderRadius: 6, color: RED, padding: "8px 22px 6px", transform: "rotate(8deg)", fontFamily: "Special Elite",
+              position: "absolute", right: 40, top: 40, display: "flex", flexDirection: "column", alignItems: "center",
+              border: `5px solid ${RED}`, borderRadius: 6, color: RED, padding: "6px 18px 4px", transform: "rotate(8deg)", fontFamily: "Special Elite",
             }}
           >
-            <div style={{ fontSize: 52, lineHeight: 1, letterSpacing: "0.28em", marginRight: "-0.28em" }}>NOTE</div>
+            <div style={{ fontSize: 44, lineHeight: 1, letterSpacing: "0.24em", marginRight: "-0.24em" }}>NOTE</div>
           </div>
           <div style={{ position: "absolute", left: NOTE.pad, top: NOTE.pad, display: "flex", alignItems: "center", gap: 26 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
             <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={NOTE.art} height={NOTE.art} alt="" />
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ fontFamily: "Special Elite", fontSize: 38, letterSpacing: "0.08em", color: INK_MUTED }}>{(character?.name ?? entry.character).toUpperCase()}</div>
+              <div style={{ fontFamily: "Special Elite", fontSize: NOTE.name, lineHeight: 1.2, letterSpacing: "0.08em", color: INK_MUTED, maxWidth: NOTE.nameWidth }}>{(character?.name ?? entry.character).toUpperCase()}</div>
               <div style={{ fontFamily: "Special Elite", fontSize: 26, marginTop: 6, color: INK_MUTED }}>{noteMeta(entry, entry.timeZone ?? "UTC")}</div>
             </div>
           </div>

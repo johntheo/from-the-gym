@@ -5,7 +5,8 @@ import { db } from "@/db";
 import { entries, lifters, pushSubscriptions, workouts } from "@/db/schema";
 import { adoptZone, lifterEntry, lifterZone } from "./entry";
 import { signSession } from "./session";
-import { noteMeta } from "./zone";
+import { cardFileName } from "@/cards/file-name";
+import { dayOf, noteAt, noteMeta } from "./zone";
 
 const newLifter = async () =>
   (
@@ -44,6 +45,10 @@ describe("lifterEntry", () => {
     await db.update(lifters).set({ timeZone: "Asia/Tokyo" }).where(eq(lifters.id, plain));
     expect(await lifterZone(plain)).toBe("Asia/Tokyo");
     expect(await lifterZone(plain, "America/Los_Angeles")).toBe("America/Los_Angeles");
+    // The page, card and file name use the feed's zone (QA 57): the saved one without the cookie, too.
+    expect((await lifterEntry(signSession(plain), b.id))?.timeZone).toBe("Asia/Tokyo");
+    for (const cookie of [undefined, "America/Sao_Paulo", "Mars/Olympus"])
+      expect((await lifterEntry(signSession(plain), b.id, cookie))?.timeZone).toBe(await lifterZone(plain, cookie));
     await db.update(lifters).set({ timeZone: null }).where(eq(lifters.id, plain));
   });
 
@@ -59,6 +64,18 @@ describe("lifterEntry", () => {
     const entry = (await lifterEntry(signSession(plain), page.id, "America/Los_Angeles"))!;
     expect(entry).toMatchObject({ title: "Chest Day", startTime: start });
     expect(noteMeta(entry, entry.timeZone)).toBe("Chest Day ·\u00a03:00\u00a0PM");
+  });
+
+  it("QA 57: no push, LA saved, no tz cookie: the page, card and file say Dec 22, 11:50 PM, like the feed", async () => {
+    const la = await newLifter();
+    await db.update(lifters).set({ timeZone: "America/Los_Angeles" }).where(eq(lifters.id, la));
+    const start = new Date("2026-12-23T07:50:00Z"); // 11:50 PM on Dec 22 in LA
+    await db.insert(workouts).values({ lifterId: la, id: "w-late", startTime: start, data: { title: "Late Night" } });
+    const [page] = await db.insert(entries).values({ ...row, lifterId: la, kind: "entry", workoutId: "w-late" }).returning();
+    const entry = (await lifterEntry(signSession(la), page.id))!;
+    expect(dayOf(noteAt(entry), entry.timeZone)).toBe("December 22");
+    expect(noteMeta(entry, entry.timeZone)).toBe("Late Night ·\u00a011:50\u00a0PM");
+    expect(cardFileName(entry, "1x1")).toContain("-2026-12-22-");
   });
 });
 

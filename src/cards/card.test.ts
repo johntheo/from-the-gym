@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { ENTRY_MAX_CHARS, ENTRY_MAX_WORDS } from "@/writer/writer";
 import { dayLabel, dayOf, noteAt, noteMeta } from "@/lib/zone";
+import { CAST } from "@/cast/art";
 import { cardFileName } from "./file-name";
 import { LAYOUT, MIN_SIZE, NOTE, cardImage, entryFontSize, noteLayout, splitForCircle, textBottom } from "./card";
 
@@ -150,4 +151,32 @@ describe("card do recado (docs/design/diary/cards.html)", () => {
     expect(NOTE.room["9x16"].top - 26 - 14).toBeGreaterThanOrEqual(250); // tape above the slip, plus its tilt
     expect(NOTE.room["9x16"].bottom).toBeLessThan(LAYOUT["9x16"].tapeTop);
   });
+});
+
+describe("the NOTE stamp (QA 55)", () => {
+  // The cast's longest names: their NAME (and the meta line) stays clear of the stamp, in both formats.
+  const longest = [...CAST].sort((a, b) => b.name.length - a.name.length).slice(0, 3);
+  const CLEAR = 16;
+  it.each(["1x1", "9x16"] as const)("%s: at least 16 px between the stamp and the longest names", async (format) => {
+    for (const c of longest) {
+      const entry = { kind: "note" as const, text: "4 days, the last time you vanished.", character: c.id, role: "exhausted", createdAt: new Date("2026-12-23T05:12:00Z") };
+      const png = Buffer.from(await (await cardImage(entry, format)).arrayBuffer());
+      const { top } = noteLayout(entry.text, format);
+      const height = NOTE.pad + NOTE.head;
+      const { data, info } = await sharp(png).extract({ left: 0, top, width: 1080, height }).raw().toBuffer({ resolveWithObject: true });
+      // Per row: the rightmost ink of the header text (#4A5468) and the leftmost red of the stamp (#C8321E).
+      const ink: number[] = [], red: number[] = [];
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < 1080; x++) {
+          const i = (y * 1080 + x) * info.channels;
+          const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+          if (Math.abs(r - 0x4a) < 24 && Math.abs(g - 0x54) < 24 && Math.abs(b - 0x68) < 24) ink[y] = Math.max(ink[y] ?? 0, x);
+          if (r > 160 && g < 110 && b < 100) red[y] ??= x;
+        }
+      expect(red.some((x) => x !== undefined), c.name).toBe(true);
+      for (let y = 0; y < height; y++)
+        for (let d = -CLEAR; d <= CLEAR; d++)
+          if (ink[y] !== undefined && red[y + d] !== undefined) expect(red[y + d] - ink[y], `${c.name} row ${y}`).toBeGreaterThanOrEqual(CLEAR);
+    }
+  }, 30_000);
 });

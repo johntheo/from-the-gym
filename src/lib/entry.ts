@@ -49,15 +49,14 @@ export async function lifterEntry(sessionCookie: string | undefined, id: string,
       workoutId: entries.workoutId, attachedAt: entries.attachedAt, attachPendingMedia: entries.attachPendingMedia,
       // The workout's title and start: the card's meta line (noteMeta), never sent to the LLM.
       title: sql<string | null>`${workouts.data}->>'title'`, startTime: workouts.startTime,
-      pushZone: pushZone(lifterId),
     })
     .from(entries)
     .leftJoin(workouts, and(eq(workouts.lifterId, entries.lifterId), eq(workouts.id, entries.workoutId)))
     .where(and(eq(entries.id, id), eq(entries.lifterId, lifterId)))
     .limit(1);
   if (!entry) return null;
-  const { pushZone: zone, ...rest } = entry;
-  return { ...rest, timeZone: validZone(zone, cookieZone) };
+  // The feed's zone, so the page, card and file name always say the feed's day and time (QA 57).
+  return { ...entry, timeZone: await lifterZone(lifterId, cookieZone) };
 }
 
 /** Most ids one read request takes: a screenful of notes, batched by the client. */

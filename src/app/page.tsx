@@ -9,7 +9,7 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { ensureLogbook, recados } from "@/logbook/logbook";
 import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
-import { HevyAlert, LockerNote, Logbook, LooseNote, nameOf } from "./logbook-view";
+import { ErrorNote, HevyAlert, LockerNote, Logbook, LooseNote, nameOf } from "./logbook-view";
 
 const ERRORS: Record<string, string> = {
   denied: "You didn't connect Hevy. Nothing was saved.",
@@ -42,7 +42,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   if (!lifter) {
     return (
       <>
-        {error && <LockerNote alert role="ex" text={error} />}
+        {error && <ErrorNote title="NOT CONNECTED" text={error} />}
         <p>
           <a className="tape" href="/oauth/connect">Connect Hevy</a>
         </p>
@@ -72,7 +72,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
       {tokenFailed ? (
         <HevyAlert daysLeft={daysLeft(lifter.tokenFailedAt)} />
       ) : (
-        syncError && <LockerNote alert role="ex" text="I couldn't read your Hevy. Not you, them. Try again in a minute." />
+        syncError && <ErrorNote title="HEVY DIDN'T ANSWER" text="I couldn't read your Hevy. Not you, them. Try again in a minute." />
       )}
       {params.erased && (
         <Erased>

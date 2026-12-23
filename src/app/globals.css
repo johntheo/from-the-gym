@@ -150,7 +150,7 @@ a.tape:hover { transform: rotate(-1deg); }
   transform: rotate(var(--tilt));
 }
 .note.alert { border: 2px solid var(--danger); --tilt: 1deg; }
-.note.alert h2 { font: var(--text-md) var(--font-type); letter-spacing: 0.08em; margin: 0 0 var(--space-3); }
+.note h2 { font: var(--text-md) var(--font-type); letter-spacing: 0.08em; margin: 0 0 var(--space-3); }
 .note.alert .tape { margin-top: var(--space-4); }
 .note.small { max-width: 360px; --tilt: -1deg; }
 

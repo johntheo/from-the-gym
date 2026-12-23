@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CAST, characterSvg, type CharacterId, type Role } from "@/cast/art";
 import { FEW_WORKOUTS } from "@/cast/casting";
+import type { ReactNode } from "react";
 
 type Slip = { id?: string; character: string; role: string; text: string };
 
@@ -57,24 +58,40 @@ export function LooseNote({ role, text }: { role: Role; text: string }) {
 }
 
 /**
- * Hevy refused the token. A region, not role="alert": it's in the server HTML, so a live
+ * A note from The Locker with a title. A region, not role="alert": it's in the server HTML, so a live
  * region wouldn't be announced on load. It comes first in the page, and so does its button in the Tab order.
  */
-export function HevyAlert({ daysLeft }: { daysLeft: number }) {
+function TitledNote({ id, title, role, text, danger, children }: { id: string; title: string; role: Role; text: string; danger?: boolean; children?: ReactNode }) {
   return (
-    <section className="note alert" role="region" aria-labelledby="hevy-alert">
-      <h2 id="hevy-alert">HEVY DISCONNECTED</h2>
-      <SlipBody
-        character="the-locker"
-        role="needy"
-        text={`Hevy stopped letting us in. Reconnect, or everything here is deleted within ${daysLeft} ${daysLeft === 1 ? "day" : "days"}.`}
-      />
-      <a className="tape" href="/oauth/connect">Reconnect Hevy</a>
+    <section className={danger ? "note alert" : "note"} role="region" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <SlipBody character="the-locker" role={role} text={text} />
+      {children}
     </section>
   );
 }
 
-/** The Locker speaks for the app in the loading and error states. */
+/** Hevy refused the token: reconnect, or retention deletes everything. */
+export function HevyAlert({ daysLeft }: { daysLeft: number }) {
+  return (
+    <TitledNote
+      id="hevy-alert"
+      title="HEVY DISCONNECTED"
+      role="needy"
+      text={`Hevy stopped letting us in. Reconnect, or everything here is deleted within ${daysLeft} ${daysLeft === 1 ? "day" : "days"}.`}
+      danger
+    >
+      <a className="tape" href="/oauth/connect">Reconnect Hevy</a>
+    </TitledNote>
+  );
+}
+
+/** A server-rendered error (OAuth or sync failed): same titled note, without the danger border. */
+export function ErrorNote({ title, text }: { title: string; text: string }) {
+  return <TitledNote id="error-note" title={title} role="ex" text={text} />;
+}
+
+/** The Locker speaks for the app in the loading state and the client error boundary (inserted live, so role="alert" is announced). */
 export function LockerNote({ text, role, alert }: { text: string; role: Role; alert?: boolean }) {
   return (
     <div className="board" role={alert ? "alert" : "status"}>

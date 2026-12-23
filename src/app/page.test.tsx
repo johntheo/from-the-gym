@@ -86,6 +86,14 @@ it("sem sessão: Connect Hevy", async () => {
   expect(await render()).toContain("Connect Hevy");
 });
 
+it("erro do OAuth: bilhete com título (region), não role=alert, antes do Connect", async () => {
+  cookie.value = "";
+  const html = await render({ error: "denied" });
+  expect(html).toMatch(/<section class="note" role="region" aria-labelledby="error-note"><h2 id="error-note">NOT CONNECTED<\/h2>.*You didn&#x27;t connect Hevy/);
+  expect(html).not.toContain('role="alert"');
+  expect(html.indexOf("error-note")).toBeLessThan(html.indexOf("Connect Hevy</a>"));
+});
+
 describe("primeira visita (synced_at null) com a Hevy falhando", () => {
   const firstVisit = (fields: Partial<typeof lifters.$inferInsert> = {}) =>
     db.update(lifters).set({ syncedAt: null, ...fields }).where(like(lifters.hevyUserId, "pagetest-%"));
@@ -104,7 +112,8 @@ describe("primeira visita (synced_at null) com a Hevy falhando", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
     await firstVisit();
     const html = await render();
-    expect(html).toMatch(/role="alert".*couldn&#x27;t read your Hevy/);
+    expect(html).toMatch(/<section class="note" role="region" aria-labelledby="error-note"><h2 id="error-note">HEVY DIDN&#x27;T ANSWER<\/h2>.*couldn&#x27;t read your Hevy/);
+    expect(html).not.toContain('role="alert"');
     expect(html).not.toContain("0 workouts");
     expect(html).not.toContain("Reconnect Hevy");
   });

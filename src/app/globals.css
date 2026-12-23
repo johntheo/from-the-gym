@@ -106,8 +106,11 @@ a.tape:hover { transform: rotate(-1deg); }
 }
 .slip:nth-child(3n + 2) { --tilt: 2deg; width: 94%; margin-left: 6%; }
 .slip:nth-child(3n + 3) { --tilt: -0.8deg; width: 97%; }
-.slip > [aria-hidden] { float: left; width: 64px; height: 64px; margin: 0 var(--space-3) var(--space-1) 0; }
+.slip > [aria-hidden], .slip-link > [aria-hidden] { float: left; width: 64px; height: 64px; margin: 0 var(--space-3) var(--space-1) 0; }
 .slip svg { width: 100%; height: 100%; }
+/* The whole bilhete is the link to its page (share and download); the global `a` rule would make it a flex row. */
+.slip .slip-link { display: flow-root; min-height: var(--tap); color: inherit; text-decoration: none; }
+.slip .slip-link:hover .who { text-decoration: underline; }
 .slip .who {
   font: var(--text-xs) var(--font-type);
   text-transform: uppercase;

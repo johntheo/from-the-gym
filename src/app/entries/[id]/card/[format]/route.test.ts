@@ -1,0 +1,65 @@
+import { randomBytes } from "node:crypto";
+import { like } from "drizzle-orm";
+import { NextRequest } from "next/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { entries, lifters } from "@/db/schema";
+import { SESSION_COOKIE, signSession } from "@/lib/session";
+import { GET } from "./route";
+
+let owner = "";
+let other = "";
+let entryId = "";
+
+const newLifter = async () =>
+  (
+    await db
+      .insert(lifters)
+      .values({
+        hevyUserId: `cardtest-${randomBytes(4).toString("hex")}`,
+        username: "jane_lifts",
+        accessToken: "unused",
+        refreshToken: "unused",
+        accessTokenExpiresAt: new Date(Date.now() + 3600_000),
+      })
+      .returning()
+  )[0].id;
+
+beforeAll(async () => {
+  vi.stubEnv("SESSION_SECRET", "session-secret-de-teste");
+  owner = await newLifter();
+  other = await newLifter();
+  [{ id: entryId }] = await db
+    .insert(entries)
+    .values({ lifterId: owner, kind: "entry", fact: "longestGap", type: "longestGap", character: "the-locker", role: "noir", text: "66 days. You walked out. They never do.", source: "fallback" })
+    .returning();
+});
+
+afterAll(async () => {
+  await db.delete(lifters).where(like(lifters.hevyUserId, "cardtest-%"));
+  await db.$client.end();
+});
+
+const get = (id: string, format: string, lifterId?: string) => {
+  const req = new NextRequest(`http://localhost:3000/entries/${id}/card/${format}`);
+  if (lifterId) req.cookies.set(SESSION_COOKIE, signSession(lifterId));
+  return GET(req, { params: Promise.resolve({ id, format }) });
+};
+
+describe("GET /entries/:id/card/:format", () => {
+  it("gives the owner a PNG in both formats", async () => {
+    for (const format of ["1x1", "9x16"]) {
+      const res = await get(entryId, format, owner);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("image/png");
+      expect(res.headers.get("cache-control")).toContain("private");
+    }
+  }, 30_000);
+
+  it("is a 404 without a session, for another lifter, a bad id or a bad format", async () => {
+    expect((await get(entryId, "1x1")).status).toBe(404);
+    expect((await get(entryId, "1x1", other)).status).toBe(404);
+    expect((await get("not-a-uuid", "1x1", owner)).status).toBe(404);
+    expect((await get(entryId, "4x5", owner)).status).toBe(404);
+  });
+});

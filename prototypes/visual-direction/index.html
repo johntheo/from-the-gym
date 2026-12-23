@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question: which visual identity for the diary app's share cards?
+     3 radically different directions (?variant=A|B|C). Each shows the post-workout "Página do diário" (9:16)
+     and the on-connect "Logbook" (9:16). Sample numbers are invented (no real user data). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Visual direction</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Reenie+Beanie&family=Special+Elite&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&family=DM+Mono:wght@400;500&family=Bowlby+One&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:#1c1c1c; color:#ddd; font-family:Inter, sans-serif;
+         display:flex; flex-direction:column; align-items:center; padding:24px 12px 96px; }
+  .row { display:flex; gap:28px; flex-wrap:wrap; justify-content:center; }
+  .cap { text-align:center; font:12px "DM Mono", monospace; color:#999; margin-top:10px; }
+  .card { width:360px; height:640px; position:relative; overflow:hidden; box-shadow:0 18px 50px #0009; }
+  .why { max-width:760px; font:13px/1.5 "DM Mono", monospace; color:#bbb; margin:0 0 20px; text-align:center; }
+  .rough { filter:url(#rough); }
+
+  /* ================= A · Locker notebook ================= */
+  .A { background:#f4efe3; color:#1d2a4a;
+       background-image: repeating-linear-gradient(transparent 0 29px, #a9bedc 29px 30px); background-position:0 12px; }
+  .A::before { content:""; position:absolute; left:40px; top:0; bottom:0; width:2px; background:#e3a0a0; }
+  .A .pad { padding:40px 26px 0 56px; position:relative; }
+  .A .pad > svg { width:110px; height:110px; margin-left:-6px; }
+  .A .h { font:30px/1 "Reenie Beanie", cursive; }
+  .A .who { font:13px "Special Elite", monospace; opacity:.75; margin:4px 0 6px; }
+  .A .t { font:31px/30px "Reenie Beanie", cursive; }
+  .A .circ { position:relative; white-space:nowrap; }
+  .A .circ::after { content:""; position:absolute; inset:-3px -8px -1px; border:2.5px solid #c8321e; border-radius:50% 44% 55% 48%; transform:rotate(-3deg); }
+  .A .tape { position:absolute; bottom:22px; left:50%; transform:translateX(-50%) rotate(-2deg); background:#e9dcae; padding:9px 18px;
+             font:12px "Special Elite", monospace; white-space:nowrap; color:#3a3424; }
+  .A .slip { background:#fffdf6; margin:0 0 12px; padding:10px 12px 10px 66px; position:relative; box-shadow:0 2px 5px #0003; }
+  .A .slip:nth-child(odd){transform:rotate(-1.2deg)} .A .slip:nth-child(even){transform:rotate(1deg)}
+  .A .slip svg { position:absolute; left:8px; top:10px; width:50px; height:50px; }
+  .A .slip .t { font-size:22px; line-height:22px; }
+  .A.log { background:#33402e; } .A.log::before{display:none}
+  .A.log .h { color:#efe6c4; font-size:34px; margin:0 0 14px; }
+
+  /* ================= B · Riso zine ================= */
+  .B { background:#f3eee2; color:#1b3fa0; font-family:"Bricolage Grotesque", sans-serif; }
+  .B::after { content:""; position:absolute; inset:0; pointer-events:none; mix-blend-mode:multiply; opacity:.18;
+              background-image: radial-gradient(#000 0.6px, transparent 0.7px); background-size:4px 4px; }
+  .B .blob { position:absolute; mix-blend-mode:multiply; }
+  .B .kicker { font:500 11px "DM Mono", monospace; letter-spacing:.18em; text-transform:uppercase; color:#ff4fa3; }
+  .B .big { font-weight:800; font-size:64px; line-height:.86; letter-spacing:-.03em; text-transform:uppercase; }
+  .B .big .pink { color:#ff4fa3; mix-blend-mode:multiply; }
+  .B .quote { font-weight:400; font-size:21px; line-height:1.18; letter-spacing:-.01em; }
+  .B .num { background:#ff4fa3; color:#f3eee2; padding:0 5px; mix-blend-mode:multiply; }
+  .B .sig { font:500 12px "DM Mono", monospace; }
+  .B .foot { position:absolute; left:22px; right:22px; bottom:20px; display:flex; justify-content:space-between; font:500 10px "DM Mono", monospace; letter-spacing:.08em; text-transform:uppercase; }
+  .B .mis { text-shadow: 2px 1px 0 #ff4fa3aa; }
+  .B .entry { border-top:2px solid #1b3fa0; padding:10px 0 12px; display:grid; grid-template-columns:52px 1fr; gap:10px; }
+  .B .entry svg { width:52px; height:52px; }
+  .B .entry .quote { font-size:16px; }
+
+  /* ================= C · Googly-eyed cast ================= */
+  .C { background:#1f3a2e; color:#f6f2e6; font-family:Inter, sans-serif; }
+  .C .floor { position:absolute; inset:auto 0 0 0; height:160px; background:repeating-linear-gradient(90deg,#173025 0 2px,transparent 2px 18px), #19322a; }
+  .C .bubble { background:#f6f2e6; color:#142018; border-radius:22px; padding:16px 18px; font:600 19px/1.3 Inter, sans-serif; position:relative; }
+  .C .bubble::after { content:""; position:absolute; left:58px; bottom:-16px; border:12px solid transparent; border-top:16px solid #f6f2e6; border-bottom:0; }
+  .C .num { color:#ff7a1a; font-weight:800; }
+  .C .name { font:22px "Bowlby One", sans-serif; letter-spacing:.01em; color:#ff7a1a; text-transform:uppercase; }
+  .C .role { font:600 11px Inter; letter-spacing:.14em; text-transform:uppercase; opacity:.7; }
+  .C .foot { position:absolute; bottom:18px; left:20px; right:20px; display:flex; justify-content:space-between; align-items:center; font:600 11px Inter; }
+  .C .pill { background:#ff7a1a; color:#142018; padding:7px 12px; border-radius:999px; font-weight:800; }
+  .C .mini { display:grid; grid-template-columns:70px 1fr; gap:10px; align-items:center; margin-bottom:12px; }
+  .C .mini .bubble { font-size:13.5px; padding:10px 12px; border-radius:14px; }
+  .C .mini .bubble::after { left:-10px; top:18px; bottom:auto; border:8px solid transparent; border-right:12px solid #f6f2e6; border-left:0; }
+
+  .sw { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#ffde59; color:#111; border-radius:999px;
+        padding:6px 10px; display:flex; gap:10px; align-items:center; font:600 13px Inter; box-shadow:0 6px 24px #000a; z-index:9; }
+  .sw button { border:0; background:#111; color:#ffde59; border-radius:999px; width:30px; height:30px; cursor:pointer; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></svg>
+<p class="why" id="why"></p>
+<div class="row" id="row"></div>
+<div class="sw"><button id="prev">‹</button><span id="label"></span><button id="next">›</button></div>
+<script>
+// sample entries (invented numbers), following VOICE.md
+const E = [
+  { who:"Lat Pulldown (Machine)", role:"the ex", icon:"pulldown",
+    pre:"March 12. He used me like any other Thursday. March 19, I saw him across the room. With the cable. ", num:"11 sessions", post:" we had. It took him seven days." },
+  { who:"Crunch Machine", role:"the clingy one", icon:"crunch",
+    pre:"", num:"47 of his 88", post:" workouts. He knows my setting by heart. The bench doesn't even know his name. We're basically married." },
+  { who:"Forearms", role:"the forgotten", icon:"forearm",
+    pre:"", num:"3 sets in 14 months.", post:" I hold every single weight he lifts and he has never once asked how I'm doing." },
+];
+const ICON = {
+  pulldown:`<path d="M20 98V8h44v90M64 14l22 10M86 24v30M74 54h24M30 70h26v10H30z"/>`,
+  crunch:`<path d="M22 92V58h40l10-30M30 92h-14M66 92H54M72 28l14 4M58 58v34"/>`,
+  forearm:`<path d="M14 70c18-10 40-14 64-10M14 82c20-4 44-4 66-8M78 60c8-6 16-4 18 4s-6 14-18 14"/>`,
+  locker:`<path d="M24 8h52v90H24zM50 8v90M34 24h8M58 24h8M34 32h8M58 32h8"/>`,
+};
+const svgIcon = (k, stroke="#1d2a4a", cls="rough") => `<svg viewBox="0 0 100 105" class="${cls}" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+// googly-eyed character: icon + face
+const googly = (k, size=150, look=[3,2]) => `<svg viewBox="0 0 100 105" width="${size}" height="${size*1.05}" fill="none" stroke="#f6f2e6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  ${ICON[k]}
+  <g stroke="#142018" stroke-width="2"><circle cx="40" cy="40" r="10" fill="#fff"/><circle cx="62" cy="40" r="10" fill="#fff"/></g>
+  <circle cx="${40+look[0]}" cy="${40+look[1]}" r="4.5" fill="#142018" stroke="none"/><circle cx="${62+look[0]}" cy="${40+look[1]}" r="4.5" fill="#142018" stroke="none"/>
+  <path d="M42 58q9 -6 18 0" stroke="#ff7a1a" stroke-width="4"/></svg>`;
+
+const V = {
+  A: { name:"Locker notebook",
+    why:"Achado no armário: papel pautado, caneta, número circulado. Íntimo e artesanal. Risco: parecer scrapbook genérico se não tiver traço próprio.",
+    page: e => `<div class="card A"><div class="pad">${svgIcon(e.icon)}<div class="h">Day 41</div><div class="who">— The ${e.who}</div>
+      <div class="t">${e.pre}<span class="circ">${e.num}</span>${e.post}</div></div>
+      <div class="tape">your gym keeps a diary → gymdiary.app</div></div>`,
+    log: es => `<div class="card A log"><div class="pad" style="padding-left:22px"><div class="h">The equipment kept notes on you.</div>
+      ${es.map(e => `<div class="slip">${svgIcon(e.icon)}<div class="who">${e.who}</div><div class="t">${e.pre}<span class="circ">${e.num}</span>${e.post}</div></div>`).join("")}</div></div>` },
+  B: { name:"Riso zine",
+    why:"Zine de academia impresso em risografia: duas tintas (rosa fluorescente + azul), retícula, tipografia gigante. Editorial e muito 'postável'. Risco: menos personagem, mais pôster.",
+    page: e => `<div class="card B">
+      <svg class="blob" style="right:-60px;top:-40px" width="280" height="280"><circle cx="140" cy="140" r="130" fill="#ff4fa3" opacity=".85"/></svg>
+      <div style="position:absolute;right:26px;top:60px;width:130px">${svgIcon(e.icon,"#1b3fa0","")}</div>
+      <div style="position:absolute;left:22px;top:24px" class="kicker">Diary · entry 041</div>
+      <div style="position:absolute;left:22px;right:22px;top:250px">
+        <div class="big mis">${e.role.replace("the ","The<br>")}</div>
+        <div class="quote" style="margin-top:18px">“${e.pre}<span class="num">${e.num}</span>${e.post}”</div>
+        <div class="sig" style="margin-top:12px">— ${e.who}</div></div>
+      <div class="foot"><span>gymdiary.app</span><span>It's not kind.</span></div></div>`,
+    log: es => `<div class="card B"><div style="padding:22px">
+      <div class="kicker">Issue nº1 · your gym</div>
+      <div class="big mis" style="font-size:52px;margin:8px 0 16px">What your<br><span class="pink">gym</span> says<br>about you</div>
+      ${es.map(e => `<div class="entry">${svgIcon(e.icon,"#1b3fa0","")}<div><div class="quote">“${e.pre}<span class="num">${e.num}</span>${e.post}”</div><div class="sig">— ${e.who}</div></div></div>`).join("")}
+      </div><div class="foot"><span>gymdiary.app</span><span>3 of 7 characters</span></div></div>` },
+  C: { name:"Googly-eyed cast",
+    why:"Os personagens têm cara (olhinhos, boca) e nome: elenco reconhecível tipo mascote. Mais emocional e colecionável. Risco: infantil se o traço for fraco; precisa de ilustrador ou ícones muito bons.",
+    page: e => `<div class="card C"><div class="floor"></div>
+      <div style="padding:26px 22px"><div class="role">${e.role}</div><div class="name">${e.who}</div>
+      <div class="bubble" style="margin-top:18px">${e.pre}<span class="num">${e.num}</span>${e.post}</div></div>
+      <div style="position:absolute;left:30px;bottom:120px">${googly(e.icon,170)}</div>
+      <div class="foot"><span>gymdiary.app</span><span class="pill">What does YOUR gym think?</span></div></div>`,
+    log: es => `<div class="card C"><div style="padding:24px 18px"><div class="role">On connect</div>
+      <div class="name" style="font-size:28px;line-height:1;margin:6px 0 18px">Your gym has<br>some notes.</div>
+      ${es.map((e,i) => `<div class="mini">${googly(e.icon,70,[[3,2],[-3,1],[0,4]][i])}<div><div class="role" style="color:#ff7a1a;opacity:1">${e.who}</div><div class="bubble">${e.pre}<span class="num">${e.num}</span>${e.post}</div></div></div>`).join("")}
+      </div><div class="foot"><span>gymdiary.app</span><span class="pill">Add to my Hevy workout</span></div></div>` },
+};
+const keys = Object.keys(V), q = new URLSearchParams(location.search);
+let cur = keys.includes(q.get("variant")) ? q.get("variant") : "A";
+function draw() {
+  const v = V[cur];
+  document.getElementById("why").textContent = `${cur} · ${v.name}: ${v.why}`;
+  document.getElementById("row").innerHTML = `<div>${v.page(E[0])}<div class="cap">Página do diário (pós-treino)</div></div>
+    <div>${v.log(E)}<div class="cap">Logbook (ao conectar)</div></div>`;
+  document.getElementById("label").textContent = `${cur} · ${v.name}`;
+  history.replaceState(null, "", `?variant=${cur}`);
+}
+const step = d => { cur = keys[(keys.indexOf(cur)+d+keys.length)%keys.length]; draw(); };
+prev.onclick = () => step(-1); next.onclick = () => step(1);
+addEventListener("keydown", e => { if (e.key==="ArrowLeft") step(-1); if (e.key==="ArrowRight") step(1); });
+draw();
+</script>
+</body>
+</html>

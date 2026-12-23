@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { CAST, type CharacterId, type Role, characterSvg } from "@/cast/art";
 import { exerciseName } from "@/facts/facts";
-import { dayOf } from "@/lib/zone";
+import { noteMeta, type Timed } from "@/lib/zone";
 
 // Página do diário as an image (Satori): 1:1 for Hevy (it shrinks everything to fit 800x800), 9:16 for stories.
 // Caderno do armário (docs/SPEC.md#visual, tokens from docs/brand/ui-identity.md): a ruled paper note on the locker green,
@@ -12,7 +12,8 @@ import { dayOf } from "@/lib/zone";
 export const FORMATS = ["1x1", "9x16"] as const;
 export type CardFormat = (typeof FORMATS)[number];
 /** `kind` "note": a recado's card, a slip taped to the locker with a NOTE stamp instead of a ruled diary page. */
-export type CardEntry = { kind?: "entry" | "note"; text: string; character: string; role: string; createdAt: Date; timeZone?: string };
+// No date on the card (it read as the day it was made): noteMeta's line instead, the event's time in the lifter's zone.
+export type CardEntry = Timed & { text: string; character: string; role: string; timeZone?: string };
 
 // Tokens from docs/brand/ui-identity.md (Satori can't read CSS variables, so the values are repeated here).
 const INK = "#1D2A4A";
@@ -33,11 +34,11 @@ export const DOMAIN = "FromTheGym.xyz"; // next to the mark, so whoever sees the
 export const LAYOUT = {
   "1x1": {
     width: 1080, height: 1080, note: { top: 36, bottom: 930 }, left: 156, right: 150,
-    art: 200, artTop: 72, rulesFrom: 336, maxSize: 88, date: 60, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
+    art: 200, artTop: 72, rulesFrom: 336, maxSize: 88, meta: 26, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
   },
   "9x16": {
     width: 1080, height: 1920, note: { top: 36, bottom: 1440 }, left: 156, right: 100,
-    art: 300, artTop: 290, rulesFrom: 660, maxSize: 104, date: 80, name: 44, tape: 40, tapeTop: 1402, logo: 72, logoTop: 1510,
+    art: 300, artTop: 290, rulesFrom: 660, maxSize: 104, meta: 30, name: 44, tape: 40, tapeTop: 1402, logo: 72, logoTop: 1510,
   },
 } as const;
 const BORDER = 36;
@@ -206,8 +207,6 @@ async function noteImage(entry: CardEntry, format: CardFormat, headers?: Headers
   const rulesTop = NOTE.pad + NOTE.head;
   const character = CAST.find((c) => c.id === entry.character);
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
-  // "LEFT DEC 23": the day it was left, in the lifter's zone.
-  const left = entry.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: entry.timeZone ?? "UTC" }).toUpperCase();
 
   return new ImageResponse(
     (
@@ -232,14 +231,13 @@ async function noteImage(entry: CardEntry, format: CardFormat, headers?: Headers
             }}
           >
             <div style={{ fontSize: 52, lineHeight: 1, letterSpacing: "0.28em", marginRight: "-0.28em" }}>NOTE</div>
-            <div style={{ fontSize: 22, letterSpacing: "0.14em", marginTop: 4 }}>{`LEFT ${left}`}</div>
           </div>
           <div style={{ position: "absolute", left: NOTE.pad, top: NOTE.pad, display: "flex", alignItems: "center", gap: 26 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
             <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={NOTE.art} height={NOTE.art} alt="" />
             <div style={{ display: "flex", flexDirection: "column" }}>
               <div style={{ fontFamily: "Special Elite", fontSize: 38, letterSpacing: "0.08em", color: INK_MUTED }}>{(character?.name ?? entry.character).toUpperCase()}</div>
-              <div style={{ fontFamily: "Special Elite", fontSize: 26, marginTop: 6, color: INK_MUTED }}>Left in your locker</div>
+              <div style={{ fontFamily: "Special Elite", fontSize: 26, marginTop: 6, color: INK_MUTED }}>{noteMeta(entry, entry.timeZone ?? "UTC")}</div>
             </div>
           </div>
           {/* Line height = rule gap, each baseline on its rule. */}
@@ -269,6 +267,9 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
   const rules = Array.from({ length: Math.floor((L.note.bottom - L.rulesFrom) / line) + 1 }, (_, i) => L.rulesFrom + i * line);
   const textWidth = L.width - L.left - L.right;
+  const meta = noteMeta(entry, entry.timeZone ?? "UTC");
+  const cut = meta.lastIndexOf(" ·");
+  const [title, when] = [meta.slice(0, cut), `\u00a0${meta.slice(cut + 1)}`]; // Satori drops a span's leading space
 
   return new ImageResponse(
     (
@@ -288,9 +289,13 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
           <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={L.art} height={L.art} alt="" />
           <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{dayOf(entry.createdAt, entry.timeZone)}</div>
-            <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
+            <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, color: INK_MUTED, letterSpacing: "0.06em" }}>
               {(character?.name ?? entry.character).toUpperCase()}
+            </div>
+            {/* A label, not the character's voice: Special Elite, one line. Hevy titles are free text: the title gets the ellipsis, the time always shows. */}
+            <div style={{ display: "flex", fontFamily: "Special Elite", fontSize: L.meta, marginTop: 10, color: INK_MUTED, whiteSpace: "nowrap" }}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}>{title}</span>
+              <span style={{ flexShrink: 0 }}>{when}</span>
             </div>
           </div>
         </div>

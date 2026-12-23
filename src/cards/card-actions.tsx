@@ -48,18 +48,20 @@ export function cardFile(url: string, fileName: string): Promise<File> {
 export function CardActions({
   entryId,
   createdAt,
+  timeZone,
   attachToHevy,
   caption,
   sub = "Story card, 9:16. Your phone picks where it goes.",
 }: {
   entryId: string;
   createdAt: Date;
+  timeZone?: string;
   attachToHevy?: { off: string | null; added: boolean; workoutId: string | null };
   caption?: ReactNode;
   sub?: string;
 }) {
   const url = (format: CardFormat) => `/entries/${entryId}/card/${format}`;
-  const name = (format: CardFormat) => cardFileName({ id: entryId, createdAt }, format);
+  const name = (format: CardFormat) => cardFileName({ id: entryId, createdAt, timeZone }, format);
   const [file, setFile] = useState<File | null>(null);
   const [failed, setFailed] = useState(false);
   const [status, setStatus] = useState("");

@@ -1,6 +1,8 @@
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { ENTRY_MAX_CHARS, ENTRY_MAX_WORDS } from "@/writer/writer";
-import { dayLabel, dayOf } from "@/lib/zone";
+import { dayLabel, dayOf, noteAt, noteMeta } from "@/lib/zone";
+import { cardFileName } from "./file-name";
 import { LAYOUT, MIN_SIZE, NOTE, cardImage, entryFontSize, noteLayout, splitForCircle, textBottom } from "./card";
 
 // Old pages (before ENTRY_MAX_CHARS): 45 words, long ones.
@@ -28,6 +30,24 @@ describe("date on the card and the page", () => {
   it("the bilhete shows the same day as the card", () => {
     expect(dayLabel(lateNight, "America/Sao_Paulo")).toBe("Tue, Dec 22");
     expect(dayLabel(lateNight, "Mars/Olympus")).toBe("Wed, Dec 23");
+  });
+});
+
+describe("the card's meta line: the feed's, the event's time, never the day the card was made", () => {
+  const madeToday = new Date("2026-12-23T18:00:00Z");
+  it("an old workout's page shows its workout and start time", () => {
+    const page = { kind: "entry" as const, title: "Chest Day", startTime: new Date("2026-12-09T15:00:00Z"), createdAt: madeToday };
+    expect(noteMeta(page, "UTC")).toBe("Chest Day ·\u00a03:00\u00a0PM");
+    expect(noteAt(page)).toEqual(page.startTime);
+  });
+  it("a recado shows only when it was left", () => {
+    expect(noteMeta({ kind: "note", createdAt: new Date("2026-12-09T21:12:00Z") }, "UTC")).toBe("Left in your locker ·\u00a09:12\u00a0PM");
+  });
+  it("Los Angeles near midnight: the lifter's hour, not UTC's", () => {
+    // 07:55 UTC on Dec 10 is 11:55 PM on Dec 9 in LA.
+    const late = { kind: "entry" as const, title: "Leg Day", startTime: new Date("2026-12-10T07:55:00Z"), createdAt: madeToday };
+    expect(noteMeta(late, "America/Los_Angeles")).toBe("Leg Day ·\u00a011:55\u00a0PM");
+    expect(noteMeta(late, "Mars/Olympus")).toBe("Leg Day ·\u00a07:55\u00a0AM");
   });
 });
 
@@ -65,6 +85,34 @@ describe("card 1:1", () => {
     const story = await cardImage(entry, "9x16");
     expect(pngSize(Buffer.from(await story.arrayBuffer()))).toEqual([1080, 1920]);
   }, 30_000);
+});
+
+describe("a long workout title (Hevy's free text)", () => {
+  const page = (title: string) => ({ kind: "entry" as const, text: "234 sets and not one for me. I counted.", character: "abdominals", role: "exhausted", title, startTime: new Date("2026-12-09T23:00:00Z"), createdAt: new Date("2026-12-23T18:00:00Z") });
+  const LONG = "Push Day — Heavy Bench, Incline DB & Triceps Finisher + Abs!";
+  // Raw pixels of the card above the meta line (art and NAME: a second meta line would push the centered NAME up)
+  // and below it (the handwriting down to the tape). Only the meta line itself may differ.
+  const around = async (title: string, format: "1x1" | "9x16") => {
+    const L = LAYOUT[format];
+    const png = Buffer.from(await (await cardImage(page(title), format)).arrayBuffer());
+    const column = L.name * 1.2 + 10 + L.meta * 1.2;
+    const nameBottom = Math.floor(L.artTop + (L.art - column) / 2 + L.name * 1.2) - 2;
+    const raw = (top: number, height: number) => sharp(png).extract({ left: 0, top, width: L.width, height }).raw().toBuffer();
+    return Buffer.concat([await raw(0, nameBottom), await raw(L.artTop + L.art, L.tapeTop - L.artTop - L.art)]);
+  };
+  it.each(["1x1", "9x16"] as const)("%s: one line, cut with an ellipsis, never over the NAME or the note text", async (format) => {
+    expect(LONG).toHaveLength(60);
+    expect((await around(LONG, format)).equals(await around("Chest Day", format))).toBe(true);
+  }, 30_000);
+});
+
+describe("download name", () => {
+  it("the event's day in the lifter's zone, not UTC's", () => {
+    // 9 PM in São Paulo on Dec 9 is 00:00 UTC on Dec 10.
+    const e = { id: "abcdef12-0000", kind: "entry" as const, startTime: new Date("2026-12-10T00:00:00Z"), createdAt: new Date("2026-12-23T18:00:00Z") };
+    expect(cardFileName({ ...e, timeZone: "America/Sao_Paulo" }, "1x1")).toBe("from-the-gym-2026-12-09-abcdef12-1x1.png");
+    expect(cardFileName(e, "1x1")).toBe("from-the-gym-2026-12-10-abcdef12-1x1.png");
+  });
 });
 
 describe("card 9:16", () => {

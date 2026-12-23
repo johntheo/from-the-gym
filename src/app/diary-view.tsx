@@ -4,6 +4,7 @@ import { CardActions, PlaneIcon } from "@/cards/card-actions";
 import { characterSvg, type CharacterId, type Role } from "@/cast/art";
 import { attachOff } from "@/lib/attach";
 import { dayHeading, writingAbout } from "@/lib/days";
+import { noteAt, noteMeta } from "@/lib/zone";
 import type { DiaryDay } from "@/logbook/logbook";
 import { Handwriting, type BellItem } from "./diary-client";
 import { Circled, nameOf } from "./logbook-view";
@@ -13,14 +14,6 @@ import { Sheet } from "./sheet";
 
 type Note = DiaryDay["notes"][number];
 const TILTS = ["-1.4deg", "1.4deg", "-.6deg", "1deg"];
-// "7:40 PM" never splits from its dot or its PM, on any width.
-const time = (d: Date, timeZone: string) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone }).replace(/\s/g, "\u00a0");
-
-/** "Chest Day · 7:40 PM" (the dot goes with the time when it wraps) for a workout's page, "Left in your locker · 9:12 PM" for a recado. */
-export function noteMeta(n: Note, timeZone: string) {
-  if (n.kind === "note") return `Left in your locker ·\u00a0${time(n.createdAt, timeZone)}`;
-  return `${n.title || "Your logbook"} ·\u00a0${time(n.startTime ?? n.createdAt, timeZone)}`;
-}
 
 /** The pen line under a day's heading. */
 const Underline = () => (
@@ -76,7 +69,8 @@ function NoteCard({ note, i, day, timeZone }: { note: Note; i: number; day: stri
         >
           <CardActions
             entryId={note.id}
-            createdAt={note.createdAt}
+            createdAt={noteAt(note)}
+            timeZone={timeZone}
             caption={
               <>
                 {name} · {day}

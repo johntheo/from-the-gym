@@ -2,9 +2,10 @@ import { randomBytes } from "node:crypto";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { entries, lifters, pushSubscriptions } from "@/db/schema";
+import { entries, lifters, pushSubscriptions, workouts } from "@/db/schema";
 import { adoptZone, lifterEntry, lifterZone } from "./entry";
 import { signSession } from "./session";
+import { noteMeta } from "./zone";
 
 const newLifter = async () =>
   (
@@ -49,6 +50,15 @@ describe("lifterEntry", () => {
   it("a recado (kind note) has a card too: found, with its kind", async () => {
     const [note] = await db.insert(entries).values({ ...row, lifterId: plain, kind: "note" }).returning();
     expect(await lifterEntry(signSession(plain), note.id)).toMatchObject({ id: note.id, kind: "note" });
+  });
+
+  it("an old workout's page written today: its card says the workout's title and start, not today", async () => {
+    const start = new Date("2026-12-09T23:00:00Z"); // 3:00 PM on Dec 9 in LA
+    await db.insert(workouts).values({ lifterId: plain, id: "w-old", startTime: start, data: { title: "Chest Day" } });
+    const [page] = await db.insert(entries).values({ ...row, lifterId: plain, kind: "entry", workoutId: "w-old", createdAt: new Date("2026-12-23T18:00:00Z") }).returning();
+    const entry = (await lifterEntry(signSession(plain), page.id, "America/Los_Angeles"))!;
+    expect(entry).toMatchObject({ title: "Chest Day", startTime: start });
+    expect(noteMeta(entry, entry.timeZone)).toBe("Chest Day ·\u00a03:00\u00a0PM");
   });
 });
 

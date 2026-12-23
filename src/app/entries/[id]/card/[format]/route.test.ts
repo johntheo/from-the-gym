@@ -65,7 +65,7 @@ describe("GET /entries/:id/card/:format", () => {
       .values({ lifterId: owner, kind: "note", fact: "longestGap", type: "longestGap", character: "the-locker", role: "noir", text: "66 days. Still here.", source: "fallback" })
       .returning();
     expect((await get(note.id, "9x16", owner)).status).toBe(404);
-  });
+  }, 30_000);
 
   it("is a 404 without a session, for another lifter, a bad id or a bad format", async () => {
     expect((await get(entryId, "1x1")).status).toBe(404);

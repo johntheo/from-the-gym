@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, like } from "drizzle-orm";
 import { NextRequest } from "next/server";
+import { track } from "@vercel/analytics/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as erase } from "@/app/erase/route";
 import { db } from "@/db";
@@ -9,6 +10,8 @@ import { encrypt } from "./crypto";
 import { deleteLifter, HEVY_TIMEOUT_MS } from "./hevy-oauth";
 import { HEVY_API_URL, syncLifter } from "./hevy-sync";
 import { SESSION_COOKIE, signSession } from "./session";
+
+vi.mock("@vercel/analytics/server", () => ({ track: vi.fn(async () => {}) }));
 
 const workout = (id: string, updated = "2026-12-01T10:00:00Z") => ({
   id,
@@ -237,6 +240,7 @@ describe("Erase my data", () => {
 
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("http://localhost:3000/?erased=1");
+    expect(vi.mocked(track).mock.calls.map(([name, props]) => [name, props])).toEqual([["erase_data", undefined]]);
     expect(res.cookies.get(SESSION_COOKIE)).toBeUndefined();
     expect(await cachedIds()).toEqual([]);
     expect(await cachedTemplates()).toBe(0);

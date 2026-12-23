@@ -1,12 +1,13 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import { useId, useRef, useState, type ReactNode } from "react";
 
 /**
  * A button that opens a modal sheet (native <dialog>): focus goes to its title, Esc closes it, and so does a tap on the scrim;
- * on close focus goes back to the button. `lazy` mounts the contents only while open (the share sheet renders a PNG).
+ * on close focus goes back to the button. `lazy` mounts the contents only while open (the share sheet renders a PNG). `event` is tracked on each open.
  */
-export function Sheet({ title, label, buttonClass, button, lazy, children }: { title: string; label?: string; buttonClass?: string; button: ReactNode; lazy?: boolean; children: ReactNode }) {
+export function Sheet({ title, label, buttonClass, button, lazy, event, children }: { title: string; label?: string; buttonClass?: string; button: ReactNode; lazy?: boolean; event?: string; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -23,6 +24,7 @@ export function Sheet({ title, label, buttonClass, button, lazy, children }: { t
         aria-label={label}
         onClick={() => {
           setOpen(true);
+          if (event) track(event);
           dialog.current?.showModal();
           heading.current?.focus();
         }}

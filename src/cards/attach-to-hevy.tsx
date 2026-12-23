@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./card-actions.module.css";
 
@@ -52,10 +53,12 @@ export function AttachToHevy({ entryId, off, added = false }: { entryId: string;
     try {
       const res = await fetch(url, { method: "POST", body: JSON.stringify({ workoutId: workout.id }) });
       focusTo.current = "status";
+      track("add_to_hevy", { result: res.status === 201 ? "ok" : "error" });
       if (res.status === 201) return setState({ at: "off", added: true, message: `Added. Open “${workout.title}” in the Hevy app to see it.` });
       // 400/409: full or already there. 413/415: same card, same answer; the message says to add it by hand.
       setState([400, 409, 413, 415].includes(res.status) ? { at: "off", message: await error(res) } : { at: "preview", workout, message: await error(res) });
     } catch {
+      track("add_to_hevy", { result: "error" });
       focusTo.current = "status";
       setState({ at: "preview", workout, message: "Couldn't reach Hevy. Nothing was added." });
     }

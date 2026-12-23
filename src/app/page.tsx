@@ -6,6 +6,7 @@ import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { ensureLogbook, recados } from "@/logbook/logbook";
+import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
 import { LockerNote, Logbook, nameOf } from "./logbook-view";
 
@@ -105,15 +106,21 @@ async function Connection({ searchParams }: { searchParams: Params }) {
       <p className="account">Connected to Hevy as {lifter.username}.</p>
       <ul className="data">
         <li>
-          <form action="/erase" method="post">
-            <button type="submit">Erase my data</button>
-          </form>
+          <ConfirmDelete
+            action="/erase"
+            label="Erase my data"
+            warning="This deletes your workouts and diary here. It can't be undone."
+            confirm="Yes, erase my data"
+          />
           <p className="muted">Deletes your workouts and diary here. Hevy stays connected; only new workouts come back.</p>
         </li>
         <li>
-          <form action="/oauth/disconnect" method="post">
-            <button type="submit">Disconnect &amp; delete everything</button>
-          </form>
+          <ConfirmDelete
+            action="/oauth/disconnect"
+            label="Disconnect & delete everything"
+            warning="This deletes everything we keep and disconnects Hevy. It can't be undone."
+            confirm="Yes, disconnect and delete"
+          />
           <p className="muted">Deletes everything we keep and disconnects Hevy.</p>
         </li>
       </ul>

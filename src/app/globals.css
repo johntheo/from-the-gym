@@ -5,7 +5,9 @@
   --paper: #F6F0E1;      /* bilhete, fundo de página */
   --locker: #2E4A3B;     /* fundo do Logbook e dos cards */
   --red: #C8321E;        /* número circulado, margem. Nunca texto sobre --locker */
-  --rule: #D8CDB4;       /* pauta. Só decoração */
+  --rule: #D8CDB4;       /* pauta. Só decoração; não usar como fundo de botão */
+  --tape: #E9D9A6;       /* fita crepe: ação principal ("Connect Hevy") e selos. Tinta sobre fita 10,08:1 */
+  --danger: var(--red);  /* ação destrutiva: texto e borda, nunca fundo */
   --ink-muted: #4A5468;  /* texto secundário sobre papel, 6,69:1 */
 
   /* tipo */
@@ -69,7 +71,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
-  background: var(--rule);
+  background: var(--tape);
   color: var(--ink);
   padding: var(--space-2) var(--space-6);
   transform: rotate(-2deg);
@@ -83,7 +85,7 @@ a.tape:hover { transform: rotate(-1deg); }
   background: var(--locker);
   color: var(--paper);
   padding: var(--space-6) var(--space-4) var(--space-4);
-  margin: 0 calc(-1 * var(--space-2)) var(--space-4);
+  margin: 0 0 var(--space-4) calc(-1 * var(--space-2));
   border-radius: var(--radius);
 }
 .board h2 { color: var(--paper); margin: 0 0 var(--space-4); }
@@ -143,15 +145,20 @@ details summary { cursor: pointer; }
 .data { list-style: none; padding: 0; margin: 0; }
 .data li { margin: 0 0 var(--space-4); }
 .data p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
-.data button {
+/* Destructive: --danger text and 2px border on paper, never a fill, never on the locker green. */
+.data .danger {
   font: var(--text-sm) var(--font-type);
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--ink);
+  color: var(--danger);
+  background: transparent;
+  border: 2px solid var(--danger);
   border-radius: var(--radius);
   padding: 0 var(--space-4);
   cursor: pointer;
 }
+.confirm { margin-bottom: var(--space-3); }
+.confirm summary { list-style: none; }
+.confirm summary::-webkit-details-marker { display: none; }
+.confirm[open] > p:first-of-type { margin: var(--space-3) 0 var(--space-2); }
 .account { overflow-wrap: anywhere; }
 
 footer { margin-top: var(--space-12); font-size: var(--text-xs); display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: center; }

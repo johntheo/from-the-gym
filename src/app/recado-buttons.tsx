@@ -113,7 +113,9 @@ export function RecadoButtons() {
       const res = await send("POST", "/push/recado", {});
       if (res.status === 429) return setStatus("Give your gym a moment. It just wrote to you.");
       if (!res.ok) throw new Error(String(res.status));
-      setStatus(push === "on" ? "Sent. Check your notifications." : "Left in your notes below.");
+      const { pushed } = (await res.json()) as { pushed: number };
+      if (pushed > 0) setStatus("Sent. Check your notifications.");
+      else setStatus(push === "on" ? "Your phone didn't pick up. Left in your notes below." : "Left in your notes below.");
       router.refresh();
     } catch {
       setStatus("Your gym couldn't write right now. Try again.");

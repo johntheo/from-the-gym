@@ -47,4 +47,14 @@ describe("/push/subscribe", () => {
     expect((await DELETE(req("DELETE", { endpoint: sub(other).endpoint }))).status).toBe(401);
     expect((await DELETE(req("DELETE", {}, me))).status).toBe(400);
   });
+
+  it("recusa o endpoint que já é de outro lifter e não troca o dono", async () => {
+    await POST(req("POST", { subscription: sub(other), timeZone: "UTC" }, other));
+    const res = await POST(req("POST", { subscription: { ...sub(other), keys: { p256dh: "x", auth: "y" } }, timeZone: "Asia/Tokyo" }, me));
+    expect(res.status).toBe(409);
+    expect(await subsOf(other)).toMatchObject([{ endpoint: sub(other).endpoint, p256dh: "p", timeZone: "UTC" }]);
+    // O próprio dono ainda atualiza o fuso.
+    expect((await POST(req("POST", { subscription: sub(other), timeZone: "Asia/Tokyo" }, other))).status).toBe(200);
+    expect(await subsOf(other)).toMatchObject([{ timeZone: "Asia/Tokyo" }]);
+  });
 });

@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 const noon = new Date(new Date().toISOString().slice(0, 10) + "T12:00:00Z");
 let n = 0;
 
-async function lifter({ daysAgo, subscribed = true }: { daysAgo: number[]; subscribed?: boolean }) {
+async function lifter({ daysAgo, subscribed = true, timeZone = "UTC" }: { daysAgo: number[]; subscribed?: boolean; timeZone?: string }) {
   const [{ id }] = await db
     .insert(lifters)
     .values({ hevyUserId: `recadotest-${Date.now()}-${n++}`, username: "r", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
@@ -23,10 +23,11 @@ async function lifter({ daysAgo, subscribed = true }: { daysAgo: number[]; subsc
   if (ws.length) await db.insert(workouts).values(ws.map((w) => ({ lifterId: id, id: w.id, startTime: new Date(w.start_time), data: w })));
   await db.insert(exerciseTemplates).values(benchBro.templates.map((t) => ({ lifterId: id, id: t.id, data: t })));
   const endpoint = `https://fcm.googleapis.com/fcm/send/${id}`;
-  if (subscribed) await db.insert(pushSubscriptions).values({ lifterId: id, endpoint, p256dh: "p", auth: "a", timeZone: "UTC" });
+  if (subscribed) await db.insert(pushSubscriptions).values({ lifterId: id, endpoint, p256dh: "p", auth: "a", timeZone });
   return { id, endpoint };
 }
 
+const subsOf = (lifterId: string) => db.select().from(pushSubscriptions).where(eq(pushSubscriptions.lifterId, lifterId));
 const notes = (lifterId: string) => db.select().from(entries).where(and(eq(entries.lifterId, lifterId), eq(entries.kind, "note")));
 
 afterAll(async () => {
@@ -54,7 +55,8 @@ describe("job diário", () => {
     const unsubscribed = await lifter({ daysAgo: [10, 12, 14, 16], subscribed: false });
     const push = vi.fn<Push>(async () => 201);
 
-    await runRecados(noon, { llm: null, push });
+    const lifterIds = [gone.id, quiet.id, unsubscribed.id];
+    await runRecados(noon, { llm: null, push, lifterIds });
     const mine = push.mock.calls.filter(([s]) => s.endpoint === gone.endpoint);
     expect(mine).toHaveLength(1);
     const [, payload] = mine[0];
@@ -65,7 +67,7 @@ describe("job diário", () => {
     expect(await notes(quiet.id)).toHaveLength(0);
     expect(await notes(unsubscribed.id)).toHaveLength(0);
 
-    await runRecados(new Date(noon.getTime() + 3600_000), { llm: null, push });
+    await runRecados(new Date(noon.getTime() + 3600_000), { llm: null, push, lifterIds });
     expect(push.mock.calls.filter(([s]) => s.endpoint === gone.endpoint)).toHaveLength(1);
     expect(await notes(gone.id)).toHaveLength(1);
   });
@@ -73,8 +75,28 @@ describe("job diário", () => {
   it("nada das 22h às 8h", async () => {
     const gone = await lifter({ daysAgo: [10, 12, 14, 16] });
     const push = vi.fn<Push>(async () => 201);
-    await runRecados(new Date(noon.getTime() - 5 * 3600_000), { llm: null, push }); // 7h UTC
+    await runRecados(new Date(noon.getTime() - 5 * 3600_000), { llm: null, push, lifterIds: [gone.id] }); // 7h UTC
     expect(await notes(gone.id)).toHaveLength(0);
+  });
+});
+
+describe("job diário: só os lifters pedidos e um recado por dia entre os 3 crons", () => {
+  it("não toca em lifter fora do filtro", async () => {
+    const mine = await lifter({ daysAgo: [10, 12, 14, 16] });
+    const other = await lifter({ daysAgo: [10, 12, 14, 16] });
+    const push = vi.fn<Push>(async () => 201);
+    expect(await runRecados(noon, { llm: null, push, lifterIds: [mine.id] })).toEqual({ lifters: 1, sent: 1 });
+    expect(await notes(mine.id)).toHaveLength(1);
+    expect(await notes(other.id)).toHaveLength(0);
+  });
+
+  it("Tóquio recebe no cron das 01:00 UTC (10h lá) e não de novo às 09:00 e 17:00", async () => {
+    const tokyo = await lifter({ daysAgo: [10, 12, 14, 16], timeZone: "Asia/Tokyo" });
+    const push = vi.fn<Push>(async () => 201);
+    const day = noon.getTime() - 12 * 3600_000;
+    for (const h of [1, 9, 17]) await runRecados(new Date(day + h * 3600_000), { llm: null, push, lifterIds: [tokyo.id] });
+    expect(push).toHaveBeenCalledOnce();
+    expect(await notes(tokyo.id)).toHaveLength(1);
   });
 });
 
@@ -87,6 +109,28 @@ describe("recado agora (demo)", () => {
     expect(push).toHaveBeenCalledOnce();
     expect(await notes(me.id)).toHaveLength(1);
     expect(await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.lifterId, me.id))).toHaveLength(0);
+  });
+
+  it("erro que não é 404/410 conta falha; apaga depois de 3 seguidas e diz quantos chegaram", async () => {
+    const me = await lifter({ daysAgo: [1, 3, 5, 7] });
+    const fail = vi.fn<Push>(async () => 403);
+    expect((await sendRecado(me.id, "demo", { llm: null, push: fail }))?.pushed).toBe(0);
+    expect(await subsOf(me.id)).toMatchObject([{ failures: 1 }]);
+    expect((await sendRecado(me.id, "demo", { llm: null, push: vi.fn<Push>(async () => 201) }))?.pushed).toBe(1);
+    expect(await subsOf(me.id)).toMatchObject([{ failures: 0 }]); // um sucesso zera
+    const boom = vi.fn<Push>(async () => {
+      throw new Error("p256dh inválido");
+    });
+    for (let i = 0; i < 2; i++) await sendRecado(me.id, "demo", { llm: null, push: fail });
+    expect(await subsOf(me.id)).toHaveLength(1);
+    await sendRecado(me.id, "demo", { llm: null, push: boom });
+    expect(await subsOf(me.id)).toHaveLength(0);
+  });
+
+  it("sem as chaves VAPID (status 0) não conta falha", async () => {
+    const me = await lifter({ daysAgo: [1, 3, 5, 7] });
+    expect((await sendRecado(me.id, "demo", { llm: null, push: vi.fn<Push>(async () => 0) }))?.pushed).toBe(0);
+    expect(await subsOf(me.id)).toMatchObject([{ failures: 0 }]);
   });
 
   it("sem fato no histórico, não escreve nada", async () => {

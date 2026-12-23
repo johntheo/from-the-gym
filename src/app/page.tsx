@@ -150,7 +150,8 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   pending.splice(0, pending.length, ...pending.filter((p, i) => pending.findIndex((q) => q.day === p.day) === i));
   const first = pending.find((p) => !p.failed);
   if (first) first.active = true;
-  const unread = bellItems(feed.days, now, timeZone);
+  // Only notes on screen: with no workouts the empty diary hides the feed, so its notes would be links to nowhere (QA 60).
+  const unread = workouts ? bellItems(feed.days, now, timeZone) : [];
   // Polls while a page is on its way: the first diary (until it's marked ready, so the end is announced), or a
   // webhook page that lands after this render. The render after the last one lands has no poll, which stops it.
   const firstUntil = writingFirst && startedAt ? startedAt.getTime() + FIRST_DIARY_MS + 2_000 : 0;

@@ -39,9 +39,11 @@ export async function adoptZone(lifterId: string, zone: string): Promise<void> {
 /**
  * A page's workout start, the time its card and the feed show (noteAt). Its workout deleted in Hevy: the time it was
  * written, on the day stored with it, so it stays on that day and never jumps to the day it was written (QA 58).
+ * Capped at when it was written: the stored day can be another zone's, ahead of `timeZone`, and a page is never about
+ * a moment after it was written (QA 59).
  */
 export const pageStart = (timeZone: string) =>
-  sql<Date>`coalesce(${workouts.startTime}, (${entries.day} + (${entries.createdAt} at time zone ${timeZone})::time) at time zone ${timeZone})`.mapWith(
+  sql<Date>`coalesce(${workouts.startTime}, least(${entries.createdAt}, (${entries.day} + (${entries.createdAt} at time zone ${timeZone})::time) at time zone ${timeZone}))`.mapWith(
     workouts.startTime,
   );
 

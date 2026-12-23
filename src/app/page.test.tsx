@@ -276,6 +276,15 @@ describe("logado: o diário por dia", () => {
     expect(m).toContain("workouts. I&#x27;ve kept your locker clean for nothing.");
     expect(m).toContain("Your first page lands here the same day.");
   });
+
+  it("QA 60: sem treino, um recado escondido pelo estado vazio não conta no sino nem aponta para um #id fora da tela", async () => {
+    await entry({ kind: "note", text: "Hidden note.", day: day(0) });
+    const html = await render();
+    expect(main(html)).toContain("Your first page lands here the same day.");
+    expect(html).toMatch(/<button[^>]*aria-label="Notifications"/);
+    expect(html).not.toContain("unread");
+    expect(html).not.toContain("Hidden note.");
+  });
 });
 
 describe("primeiro login", () => {

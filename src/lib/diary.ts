@@ -40,7 +40,7 @@ export async function notesOn(lifterId: string, day: string, kind?: Kind): Promi
 export async function writeDiaryPage(
   lifterId: string,
   workoutId: string,
-  { sync = true, llm = openRouterLlm() }: { sync?: boolean; llm?: Llm | null } = {},
+  { sync = true, llm = openRouterLlm(), timeZone }: { sync?: boolean; llm?: Llm | null; timeZone?: string } = {},
 ): Promise<Written | null> {
   if (sync) await syncLifter(lifterId);
   const [done] = await db.select({ id: entries.id }).from(entries).where(and(eq(entries.lifterId, lifterId), eq(entries.workoutId, workoutId))).limit(1);
@@ -49,7 +49,7 @@ export async function writeDiaryPage(
     db.select({ id: workouts.id, startTime: workouts.startTime, data: workouts.data }).from(workouts).where(eq(workouts.lifterId, lifterId)),
     db.select({ data: exerciseTemplates.data }).from(exerciseTemplates).where(eq(exerciseTemplates.lifterId, lifterId)),
     db.select({ type: entries.type }).from(entries).where(eq(entries.lifterId, lifterId)).orderBy(desc(entries.createdAt)),
-    lifterZone(lifterId),
+    lifterZone(lifterId, timeZone),
   ]);
   const day = dayKey(ws.find((w) => w.id === workoutId)?.startTime ?? new Date(), zone);
   if ((await notesOn(lifterId, day, "entry")) >= MAX_PER_DAY) return null;

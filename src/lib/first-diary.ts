@@ -76,7 +76,7 @@ export async function writeFirstDiary(lifterId: string, timeZone: string, llm: L
     if (d.written) continue;
     try {
       if (d.workoutId) {
-        if (await claimDelivery(lifterId, d.workoutId)) await deliver(lifterId, d.workoutId, { sync: false, llm });
+        if (await claimDelivery(lifterId, d.workoutId)) await deliver(lifterId, d.workoutId, { sync: false, llm, timeZone });
       } else if (castings.length && !(await notesOn(lifterId, d.day))) {
         const past = (await db.select({ type: entries.type }).from(entries).where(eq(entries.lifterId, lifterId)).orderBy(desc(entries.createdAt))).map((p) => p.type);
         const casting = { ...leastRecent(castings, past), character: "the-locker" as const };

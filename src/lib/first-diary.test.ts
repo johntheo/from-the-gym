@@ -68,6 +68,17 @@ describe("primeiro diário", () => {
     expect(await notesOf(id)).toHaveLength(6);
   });
 
+  it("cada página cai no dia do fuso da pessoa, não no do servidor", async () => {
+    const { id, workoutIds } = await lifter([2]);
+    // Noon UTC is already 2 AM the next day in Kiritimati (UTC+14): the UTC day would be wrong.
+    const start = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() - 2, 12));
+    await db.update(workouts).set({ startTime: start }).where(eq(workouts.id, workoutIds[0]));
+    await writeFirstDiary(id, "Pacific/Kiritimati", null);
+    const page = (await notesOf(id)).find((n) => n.workoutId === workoutIds[0])!;
+    expect(page.day).toBe(dayKey(start, "Pacific/Kiritimati"));
+    expect((await firstDiaryPlan(id, "Pacific/Kiritimati")).days.every((d) => d.written)).toBe(true);
+  });
+
   it("um dia que não sai não para os outros, e o diário fica pronto", async () => {
     const { id, workoutIds } = await lifter([1, 2, 3]);
     // The webhook took this workout already and is still on it: the first diary leaves it to the queue.

@@ -13,4 +13,4 @@ UPDATE "entries" e SET "read_at" = now(), "day" = (
     'UTC')
 )::date;--> statement-breakpoint
 -- Lifters who already have a diary skip the first-login writing.
-UPDATE "lifters" SET "diary_ready_at" = now();
+UPDATE "lifters" l SET "diary_ready_at" = now() WHERE EXISTS (SELECT 1 FROM "entries" e WHERE e."lifter_id" = l."id");

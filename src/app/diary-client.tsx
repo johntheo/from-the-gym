@@ -83,19 +83,24 @@ export function ReadTracker({ ids }: { ids: string[] }) {
       { threshold: 0.5 },
     );
     document.querySelectorAll<HTMLElement>("[data-unread]").forEach((el) => io.observe(el));
-    const onVisibility = () => (document.visibilityState === "visible" ? visible.forEach(start) : [...timers.keys()].forEach(stop));
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") return visible.forEach(start);
+      [...timers.keys()].forEach(stop);
+      onHide(); // iOS home-screen apps often skip pagehide
+    };
     const onHash = () => goTo(decodeURIComponent(location.hash.slice(1)));
     // Going away: send what's left as a beacon (text/plain is fine, the route reads the body).
-    const onHide = () => {
+    function onHide() {
       if (!queue.size) return;
       navigator.sendBeacon("/entries/read", JSON.stringify({ ids: [...queue] }));
       queue.clear();
-    };
+    }
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("hashchange", onHash);
     window.addEventListener("pagehide", onHide);
     if (location.hash.length > 1) onHash();
     return () => {
+      refresh = null;
       io.disconnect();
       timers.forEach(clearTimeout);
       document.removeEventListener("visibilitychange", onVisibility);

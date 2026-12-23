@@ -1,32 +1,24 @@
 # Marca do From the Gym
 
-**Direção escolhida: C, "O armário".** O símbolo é The Locker, personagem do elenco (#34), com papel e caneta do caderno do armário. As três direções avaliadas ficam como registro em [directions.html](directions.html) ([png](directions.png)); A e B não fazem parte do kit.
+**Símbolo: The Talking Plate.** Uma anilha desenhada como balão de fala: o furo do meio é a boca, de quem está no meio de uma fofoca. O aro vermelho é a mesma caneta que circula o número nos bilhetes. É o produto numa forma só: o equipamento da academia fala de você. Escolhido no PR #73 entre três opções ([quadro](../design/redesign/logos/index.html)); substitui The Locker (#58), que continua no elenco, mas sai do ícone.
 
-## Auditoria dos ícones do #46
+## Por que este
 
-| Teste | Resultado | Por quê |
-| --- | --- | --- |
-| Legível a 16 px | **Não passa** | O bilhete vira um retângulo claro sobre verde. O halter (traço de 14/512) fica com 0,4 px e some; a margem vermelha (6/512) também. Parece um ícone genérico de documento. Não havia versão simplificada. |
-| `favicon.ico` | Parcial | Só 32 px dentro. Faltavam 16 e 48. |
-| Recorte circular (Instagram) | Passa | O canto mais distante fica a 33% do lado, a partir do centro (limite 50%). |
-| Zona segura maskable (círculo de 80%) | Passa | 33% < 40%. Fundo verde sangrado, como deve ser. |
-| Contraste claro/escuro | Passa no ícone | Papel `#F6F0E1` sobre verde `#2E4A3B` = 8,56:1. Numa aba escura, o verde some (1,65:1 contra `#202124`), mas o papel segura. |
-| Coerência com o resto | **Não passa** | Tinta `#23201C` ≠ tinta do elenco `#1D2A4A`; wordmark em Caveat, mas o SPEC pede Reenie Beanie e Special Elite. O halter é clichê de academia. Não havia wordmark nem lockup em arquivo, só dentro da OG. |
-
-## O que mudou
-
-- Símbolo novo: **The Locker** com rosto (olhos de rabisco, boca reta "nada impressionada") e um bilhete saindo da porta.
-- Versão pequena desenhada à parte para 16 a 48 px, alinhada ao grid de 16 px.
-- Wordmark em Reenie Beanie, **convertido em contorno** (não depende da fonte).
-- Paleta alinhada com a arte do elenco (`src/cast/art.ts`).
+| Teste | Resultado |
+| --- | --- |
+| Legível a 16 px | Passa. A versão small (`logo-mark-small.svg`) tira o aro vermelho, engrossa o contorno e aumenta olhos e boca: continua um rosto num balão |
+| Recorte circular (Instagram) | Passa. O ponto mais longe (a ponta do balão) fica a 38,5% do lado, a partir do centro (limite 50%) |
+| Zona segura maskable (círculo de 80%) | Passa. 38,5% < 40% |
+| Contraste | Papel `#F6F0E1` sobre verde `#2E4A3B` = 8,56:1; contorno em tinta separa o balão do fundo claro |
+| Coerência | Mesma tinta, papel e vermelho do elenco (`src/cast/art.ts`); wordmark em Reenie Beanie em contorno, igual ao do #58 |
 
 ## Arquivos
 
-Os 3 masters são escritos à mão. O resto sai de `pnpm brand` (`scripts/brand.mjs`, sharp + `next/og`, sem dependência nova).
+Os 3 masters são escritos à mão (o wordmark é o mesmo do #58). O resto sai de `pnpm brand` (`scripts/brand.mjs`, sharp + `next/og`, sem dependência nova).
 
 | Arquivo | O que é |
 | --- | --- |
-| `brand/logo-mark.svg` | **Master.** Símbolo, 24 px ou maior |
+| `brand/logo-mark.svg` | **Master.** Símbolo (The Talking Plate), 24 px ou maior |
 | `brand/logo-mark-small.svg` | **Master.** Símbolo simplificado, 16 a 48 px (vira `public/favicon.svg`) |
 | `brand/logo-wordmark.svg` | **Master.** "From the Gym" em contorno |
 | `brand/logo-lockup-horizontal.svg`, `brand/logo-lockup-stacked.svg` | Símbolo + nome |
@@ -50,7 +42,8 @@ Os 3 masters são escritos à mão. O resto sai de `pnpm brand` (`scripts/brand.
 | Instagram, post | `brand/png/instagram-post-1080x1350.png` (modelo) |
 | Instagram, story | `brand/png/instagram-story-1080x1920.png` (modelo; 250 px livres em cima e embaixo para a UI do Instagram) |
 | Site, cabeçalho | `brand/logo-lockup-horizontal.svg` |
-| Cards do #37, rodapé | `brand/logo-lockup-horizontal-on-dark.svg` |
+| Cards do #37, rodapé | `brand/logo-lockup-horizontal-on-dark.svg` (cópia em `src/cards/brand/`; ao mudar, atualize `LOGO_RATIO` em `src/cards/card.tsx`) |
+| AppBar do app | `brand/logo-mark.svg` 34 px + wordmark em papel (`logo-lockup-horizontal-on-dark.svg`) |
 
 ## Regras
 
@@ -72,9 +65,9 @@ Em volta do símbolo e dos lockups, deixe livre **25% da altura do símbolo** em
 | Nome | Hex | Uso |
 | --- | --- | --- |
 | Tinta | `#1D2A4A` | Texto e traço. A mesma caneta do elenco |
-| Papel | `#F6F0E1` | Fundo dos bilhetes e da página |
-| Armário | `#2E4A3B` | Fundo do ícone, do Logbook e dos cards |
-| Caneta vermelha | `#C8321E` | Número circulado, margem do caderno. Só destaque |
+| Papel | `#F6F0E1` | Bilhetes, folhas (sheets) e o miolo da anilha |
+| Armário | `#2E4A3B` | Fundo do app inteiro, do ícone e dos cards |
+| Caneta vermelha | `#C8321E` | Número circulado e o aro do símbolo. Só destaque, só sobre papel |
 | Pauta | `#D8CDB4` | Linhas do caderno. Decoração, nunca texto |
 
 | Combinação | Contraste | WCAG |
@@ -82,6 +75,9 @@ Em volta do símbolo e dos lockups, deixe livre **25% da altura do símbolo** em
 | Tinta sobre papel | 12,46:1 | AAA |
 | Papel sobre armário | 8,56:1 | AAA |
 | Vermelho sobre papel | 4,70:1 | AA (texto normal) |
+| Papel sobre armário escuro (`#243C30`, AppBar e scrim) | 10,47:1 | AAA |
+| Giz (`#DCE5DE`) sobre armário | 7,55:1 | AAA |
+| Fita sobre armário escuro (ponto de recado novo) | 8,47:1 | AAA |
 | Tinta sobre armário | 1,46:1 | **Proibido** para texto |
 | Vermelho sobre armário | 1,82:1 | **Proibido** para texto |
 | Pauta sobre papel | 1,39:1 | Só decoração |
@@ -101,17 +97,14 @@ As duas são OFL, do Google Fonts. O script baixa na hora; não estão no repo.
 
 | Pode | Não pode |
 | --- | --- |
-| Símbolo sobre papel, branco ou verde | Esticar, girar, mudar a cor do armário |
+| Símbolo sobre papel, branco ou verde | Esticar, girar, espelhar o balão, pintar o aro de outra cor |
 | Versão uma-cor sobre foto | Sombra, brilho, gradiente, 3D |
-| Trocar o rosto pelo papel do personagem (ver `ui-identity.md`) em ilustrações | Trocar o rosto no ícone do app ou no favicon |
+| Usar a anilha como balão de fala de um personagem em ilustrações | Trocar a expressão da anilha no ícone do app ou no favicon |
 | Lockup on-dark sobre o verde | Wordmark em tinta sobre o verde (1,46:1) |
 | Escrever o nome em Special Elite em texto corrido | Redesenhar o wordmark em outra fonte de mão |
 | "Works with Hevy" em texto, só dentro do app | Logo, cores ou nome da Hevy junto da marca |
 
-## As três direções
+## Histórico
 
-| | Direção | Tipo | Forte | Fraco |
-| --- | --- | --- | --- | --- |
-| A | O bilhete | Só símbolo | É o próprio produto: um bilhete com o número circulado | Herdeira do #46; a 16 px vira "papel com bola vermelha" |
-| B | Circulado | Monograma | Só tipografia e um gesto; muito dono | "FtG" não é como alguém chama o app; o círculo encosta na borda da zona segura maskable |
-| **C** | **O armário** | **Símbolo + wordmark** | **É um personagem do elenco; tem rosto, então tem voz. Lê a 16 px** | Retângulo vertical: ocupa menos área no ícone quadrado |
+- #58: direção C "O armário" (The Locker como símbolo). Registro em [directions.html](directions.html).
+- #73: o owner achou o armário pouco claro; três opções novas (halter-espiral, monograma F‸G, anilha que fala). Escolhida a anilha.

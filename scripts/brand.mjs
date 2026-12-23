@@ -1,5 +1,5 @@
 // Builds the whole brand kit from three hand-written masters in brand/:
-//   logo-mark.svg (The Locker), logo-mark-small.svg (16-48 px), logo-wordmark.svg (outlined Reenie Beanie).
+//   logo-mark.svg (The Talking Plate), logo-mark-small.svg (16-48 px), logo-wordmark.svg (outlined Reenie Beanie).
 // Writes the composed SVGs and PNGs to brand/ and the web set to public/. See docs/brand/README.md.
 // Run: pnpm brand (needs network once, to fetch Reenie Beanie and Special Elite for the Satori renders).
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -29,11 +29,11 @@ const mark = parts(markSvg);
 const word = parts(wordSvg);
 const [, , ww, wh] = word.viewBox.split(" ").map(Number);
 
-// Lockups. The mark's 100-unit box has ~28 units of air on the left, so the horizontal one starts at x=26.
-const H = { w: 104 + ww * 0.62, wordH: wh * 0.62 };
+// Lockups. The plate spans x 13-88 and y 10-91 of the mark's 100-unit box, so the horizontal one starts at x=10.
+const H = { w: 108 + ww * 0.62, wordH: wh * 0.62 };
 const lockups = {
-  "logo-lockup-horizontal": (wd) => [26, 4, H.w - 22, 92, nest(mark, 0, 0, 100, 100) + nest(wd, 96, 50 - H.wordH / 2 + 4, ww * 0.62, H.wordH)],
-  "logo-lockup-stacked": (wd) => [0, 0, ww * 0.5, 160, nest(mark, (ww * 0.5) / 2 - 59, 0, 100, 100) + nest(wd, 0, 108, ww * 0.5, wh * 0.5)],
+  "logo-lockup-horizontal": (wd) => [10, 4, H.w - 10, 92, nest(mark, 0, 0, 100, 100) + nest(wd, 96, 50 - H.wordH / 2 + 4, ww * 0.62, H.wordH)],
+  "logo-lockup-stacked": (wd) => [0, 0, ww * 0.5, 160, nest(mark, (ww * 0.5) / 2 - 50, 0, 100, 100) + nest(wd, 0, 108, ww * 0.5, wh * 0.5)],
 };
 // On the locker green the wordmark turns paper; the mark keeps its own paper fill.
 const lockupSvg = (name, recolor = (s) => s, wd = word) => {
@@ -58,9 +58,9 @@ for (const name of Object.keys(lockups)) {
   files[`${name}-white.svg`] = lockupSvg(name, mono("#FFFFFF"));
   files[`${name}-on-dark.svg`] = lockupSvg(name, undefined, wordOnDark);
 }
-// App icon: full-bleed green (maskable), mark at 74% so every corner sits inside the 80% safe circle
-// (farthest point, the note's tip, lands at 35% of the side from the centre; the limit is 40%).
-files["app-icon.svg"] = svgDoc(100, 100, `<g transform="translate(9.8 12.7) scale(0.74)">${mark.body}</g>`, `<rect width="100" height="100" fill="${C.green}"/>`);
+// App icon: full-bleed green (maskable), mark at 80% so everything sits inside the 80% safe circle
+// (farthest point, the bubble's tail, lands at 38.5% of the side from the centre; the limit is 40%).
+files["app-icon.svg"] = svgDoc(100, 100, `<g transform="translate(11.6 6.8) scale(0.8)">${mark.body}</g>`, `<rect width="100" height="100" fill="${C.green}"/>`);
 for (const [f, s] of Object.entries(files)) await writeFile(new URL(f, brand), s);
 
 const appIcon = Buffer.from(files["app-icon.svg"]);
@@ -93,16 +93,10 @@ icoImgs.forEach((img, i) => {
 });
 await writeFile(new URL("favicon.ico", pub), Buffer.concat([head, ...icoImgs]));
 
-// Notification badge (Android, used by public/sw.js): only the alpha counts, so it is the small locker in white
-// with the vent and eyes cut out, on transparent.
-const badge = smallSvg
-  .replace(/<!--[\s\S]*?-->/, "")
-  .replace(/viewBox="[^"]*"/, 'viewBox="6 0 20 32"')
-  .replace(/<rect width="32"[^>]*\/>/, "")
-  .replace(/<rect x="8"([^>]*)fill="#F6F0E1"\/>/, '<mask id="m"><rect x="8"$1fill="#fff"/>')
-  .replaceAll("#1D2A4A", "#000")
-  .replace("</svg>", '</mask><rect width="32" height="32" fill="#fff" mask="url(#m)"/></svg>');
-await writeFile(new URL("badge-72.png", pub), await sharp(Buffer.from(badge), { density: (72 * 72) / 20 }).resize(72, 72, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer());
+// Notification badge (Android, used by public/sw.js): only the alpha counts, so it is the small plate in white
+// with the eyes and mouth cut out, on transparent.
+const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 2 27 28"><mask id="m"><path d="M12.6 25.4 A11.2 11.2 0 1 0 8.8 22.4 L5 29 Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="14.2" cy="12" r="1.9"/><circle cx="19.8" cy="12" r="1.9"/><ellipse cx="17" cy="17" rx="2.3" ry="2.6"/></mask><rect x="0" y="0" width="32" height="32" fill="#fff" mask="url(#m)"/></svg>`;
+await writeFile(new URL("badge-72.png", pub), await sharp(Buffer.from(badge), { density: (72 * 72) / 27 }).resize(72, 72, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer());
 
 // Instagram profile: same composition as the app icon; the circle crop keeps everything (35% < 50%).
 await writeFile(new URL("instagram-profile-1080.png", pngDir), await icon(1080));
@@ -148,7 +142,7 @@ const page = (w, P) => {
   ]);
 };
 const footer = el("div", { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }, [
-  img(files["logo-lockup-horizontal-on-dark.svg"], 480, (480 * 92) / (H.w - 22)),
+  img(files["logo-lockup-horizontal-on-dark.svg"], 480, (480 * 92) / (H.w - 10)),
   el("div", { fontFamily: "Special Elite", fontSize: 32, color: C.paper }, "What does your gym think?"),
 ]);
 const igFrame = (h, pad) =>

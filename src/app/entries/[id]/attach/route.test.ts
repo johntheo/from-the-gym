@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { like } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
@@ -12,7 +12,6 @@ import { GET, POST } from "./route";
 // Nunca falamos com a Hevy de verdade aqui: anexar é irreversível (só sai pelo app da Hevy).
 let owner = "";
 let other = "";
-let entryId = "";
 let calls: { url: URL; method: string; type: string | null; bytes: number }[] = [];
 let media = 0;
 let getStatus = 200;
@@ -50,21 +49,24 @@ const newLifter = async () =>
       .returning()
   )[0].id;
 
-const cacheWorkout = (lifterId: string, id: string, start: string) =>
-  db.insert(workouts).values({ lifterId, id, startTime: new Date(start), data: { id, title: `Workout ${id}`, start_time: start } });
+/** A diary page. `workoutId` null = a Logbook page (or one written before the column existed). */
+const newEntry = async (lifterId: string, workoutId: string | null = "from-webhook", attachedAt: Date | null = null) =>
+  (
+    await db
+      .insert(entries)
+      .values({ lifterId, kind: "entry", fact: "longestGap", type: "longestGap", character: "the-locker", role: "noir", text: "66 days. You walked out. They never do.", source: "fallback", workoutId, attachedAt })
+      .returning()
+  )[0].id;
+
+const attachedAt = async (id: string) => (await db.select({ a: entries.attachedAt }).from(entries).where(eq(entries.id, id)))[0].a;
 
 beforeAll(async () => {
   vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
   vi.stubEnv("SESSION_SECRET", "session-secret-de-teste");
   owner = await newLifter();
   other = await newLifter();
-  await cacheWorkout(owner, "old", "2026-12-01T09:00:00Z");
-  await cacheWorkout(owner, "latest", "2026-12-20T09:00:00Z");
-  await cacheWorkout(other, "theirs", "2026-12-22T09:00:00Z");
-  [{ id: entryId }] = await db
-    .insert(entries)
-    .values({ lifterId: owner, kind: "entry", fact: "longestGap", type: "longestGap", character: "the-locker", role: "noir", text: "66 days. You walked out. They never do.", source: "fallback" })
-    .returning();
+  // A newer workout in the cache: the page must still go on the workout it came from.
+  await db.insert(workouts).values({ lifterId: owner, id: "newer", startTime: new Date("2026-12-22T09:00:00Z"), data: { id: "newer" } });
 });
 
 beforeEach(() => {
@@ -87,68 +89,95 @@ afterAll(async () => {
   await db.$client.end();
 });
 
-const req = (method: string, lifterId?: string, body?: object) => {
-  const r = new NextRequest(`http://localhost:3104/entries/${entryId}/attach`, { method, body: body && JSON.stringify(body) });
+const req = (method: string, id: string, lifterId?: string) => {
+  const r = new NextRequest(`http://localhost:3104/entries/${id}/attach`, { method });
   if (lifterId) r.cookies.set(SESSION_COOKIE, signSession(lifterId));
   return r;
 };
-const ctx = (id = entryId) => ({ params: Promise.resolve({ id }) });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+const get = (id: string, lifterId = owner) => GET(req("GET", id, lifterId), ctx(id));
+const post = (id: string, lifterId = owner) => POST(req("POST", id, lifterId), ctx(id));
 
 describe("GET /entries/:id/attach (preview)", () => {
-  it("reads the lifter's latest workout from Hevy and returns it for the preview", async () => {
-    const res = await GET(req("GET", owner), ctx());
+  it("reads the page's own workout from Hevy, not the latest one", async () => {
+    const id = await newEntry(owner);
+    const res = await get(id);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ workout: { id: "latest", title: "Push day", startTime: "2026-12-20T09:00:00Z" } });
-    expect(calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual(["GET /v1/workouts/latest"]);
+    expect(await res.json()).toEqual({ workout: { id: "from-webhook", title: "Push day", startTime: "2026-12-20T09:00:00Z" } });
+    expect(calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual(["GET /v1/workouts/from-webhook"]);
   });
 
   it("turns the button off when the workout already has 3 photos or videos", async () => {
     media = 3;
-    const res = await GET(req("GET", owner), ctx());
+    const res = await get(await newEntry(owner));
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatch(/3/);
   });
 
-  it("asks to reconnect when the token lacks modify-workout", async () => {
-    getStatus = 403;
-    const res = await GET(req("GET", owner), ctx());
-    expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/reconnect/i);
+  it("is off, without calling Hevy, for a page with no workout or one already added", async () => {
+    const logbook = await get(await newEntry(owner, null));
+    expect(logbook.status).toBe(409);
+    expect((await logbook.json()).error).toMatch(/isn't from one workout/i);
+    const added = await get(await newEntry(owner, "from-webhook", new Date()));
+    expect(added.status).toBe(409);
+    expect((await added.json()).error).toMatch(/already/i);
+    expect(calls).toEqual([]);
   });
 
-  it("says so when there is no workout to attach to", async () => {
+  it("asks to reconnect when the token lacks modify-workout", async () => {
+    getStatus = 403;
+    const res = await get(await newEntry(owner));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatch(/permission to add photos.*reconnect/i);
+  });
+
+  it("says so when the workout is gone from Hevy", async () => {
     getStatus = 404;
-    expect((await GET(req("GET", owner), ctx())).status).toBe(404);
-    const empty = await newLifter();
-    expect((await GET(req("GET", empty), ctx())).status).toBe(404);
+    expect((await get(await newEntry(owner))).status).toBe(404);
   });
 
   it("answers with a message when the token can't be refreshed or Hevy is down", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => {
       throw new TypeError("fetch failed");
     }));
-    const res = await GET(req("GET", owner), ctx());
+    const res = await get(await newEntry(owner));
     expect(res.status).toBe(502);
     expect((await res.json()).error).toMatch(/try again/i);
   });
 
   it("is a 404 without a session or for another lifter's entry, and calls nobody", async () => {
-    expect((await GET(req("GET"), ctx())).status).toBe(404);
-    expect((await GET(req("GET", other), ctx())).status).toBe(404);
-    expect((await GET(req("GET", owner), ctx("not-a-uuid"))).status).toBe(404);
+    const id = await newEntry(owner);
+    expect((await GET(req("GET", id), ctx(id))).status).toBe(404);
+    expect((await get(id, other)).status).toBe(404);
+    expect((await get("not-a-uuid")).status).toBe(404);
     expect(calls).toEqual([]);
   });
 });
 
 describe("POST /entries/:id/attach (the lifter confirmed)", () => {
-  it("uploads the 1:1 card's PNG bytes to /v1/workouts/{id}/images", async () => {
-    const res = await POST(req("POST", owner, { workoutId: "latest" }), ctx());
+  it("uploads the 1:1 card's PNG bytes to the page's workout and remembers it", async () => {
+    const id = await newEntry(owner);
+    const res = await post(id);
     expect(res.status).toBe(201);
     expect(calls).toHaveLength(1);
     const [c] = calls;
-    expect(`${c.method} ${c.url.pathname}`).toBe("POST /v1/workouts/latest/images");
+    expect(`${c.method} ${c.url.pathname}`).toBe("POST /v1/workouts/from-webhook/images");
     expect(c.type).toBe("image/png");
     expect(c.bytes).toBeGreaterThan(1000);
+    expect(await attachedAt(id)).toBeInstanceOf(Date);
+
+    // After a reload the page is still added: no second upload.
+    calls = [];
+    expect((await post(id)).status).toBe(409);
+    expect((await get(id)).status).toBe(409);
+    expect(calls).toEqual([]);
+  }, 30_000);
+
+  it("uploads once when the lifter taps twice at the same time", async () => {
+    const id = await newEntry(owner);
+    const statuses = (await Promise.all([post(id), post(id)])).map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 409]);
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   }, 30_000);
 
   it.each([
@@ -156,17 +185,18 @@ describe("POST /entries/:id/attach (the lifter confirmed)", () => {
     [413, /10 MB/],
     [415, /format/i],
     [403, /reconnect/i],
-  ])("turns Hevy's %i into a message for the lifter", async (status, message) => {
+  ])("turns Hevy's %i into a message and lets the lifter try again", async (status, message) => {
     postStatus = status;
-    const res = await POST(req("POST", owner, { workoutId: "latest" }), ctx());
+    const id = await newEntry(owner);
+    const res = await post(id);
     expect(res.status).toBe(status);
     expect((await res.json()).error).toMatch(message);
+    expect(await attachedAt(id)).toBeNull();
   }, 30_000);
 
-  it("only attaches to a workout in the lifter's own cache", async () => {
-    expect((await POST(req("POST", owner, { workoutId: "theirs" }), ctx())).status).toBe(404);
-    expect((await POST(req("POST", owner, {}), ctx())).status).toBe(404);
-    expect((await POST(req("POST", other, { workoutId: "theirs" }), ctx())).status).toBe(404);
+  it("never uploads a page with no workout, or someone else's", async () => {
+    expect((await post(await newEntry(owner, null))).status).toBe(409);
+    expect((await post(await newEntry(owner), other)).status).toBe(404);
     expect(calls).toEqual([]);
   });
 });

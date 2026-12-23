@@ -233,9 +233,9 @@ export function openRouterLlm(key = process.env.OPENROUTER_API_KEY, model = proc
   };
 }
 
-export async function saveWritings(lifterId: string, written: Written[]) {
+export async function saveWritings(lifterId: string, written: Written[], workoutId?: string) {
   if (!written.length) return;
   await db.insert(entries).values(
-    written.map(({ casting: { fact, type, character, role }, kind, text, source }) => ({ lifterId, kind, fact, type, character, role, text, source })),
+    written.map(({ casting: { fact, type, character, role }, kind, text, source }) => ({ lifterId, kind, fact, type, character, role, text, source, workoutId })),
   );
 }

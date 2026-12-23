@@ -84,13 +84,14 @@ afterAll(async () => {
 
 describe("POST /webhooks/hevy", () => {
   it("treino novo: responde 200 e grava uma página do diário", async () => {
-    const res = await POST(webhook(created(hevyUserId)));
+    const payload = created(hevyUserId);
+    const res = await POST(webhook(payload));
     expect(res.status).toBe(200);
 
     await runAfter();
     const [page, ...rest] = await pages();
     expect(rest).toHaveLength(0);
-    expect(page).toMatchObject({ kind: "entry", source: "fallback" });
+    expect(page).toMatchObject({ kind: "entry", source: "fallback", workoutId: payload.workoutId, attachedAt: null });
     expect(page.text).toMatch(/\d/);
   });
 

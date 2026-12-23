@@ -83,10 +83,9 @@ afterAll(async () => {
 });
 
 describe("POST /webhooks/hevy", () => {
-  it("treino novo: responde 200 e depois grava uma página do diário", async () => {
+  it("treino novo: responde 200 e grava uma página do diário", async () => {
     const res = await POST(webhook(created(hevyUserId)));
     expect(res.status).toBe(200);
-    expect(await pages()).toHaveLength(0); // o trabalho pesado fica para o after()
 
     await runAfter();
     const [page, ...rest] = await pages();
@@ -136,9 +135,32 @@ describe("POST /webhooks/hevy", () => {
     expect(pending).toHaveLength(0);
   });
 
-  it("JSON inválido mas assinado: 400", async () => {
-    const body = "{nope";
-    const req = new NextRequest("http://localhost/webhooks/hevy", { method: "POST", headers: { "hevy-signature": sign(body) }, body });
-    expect((await POST(req)).status).toBe(400);
+  it("JSON inválido ou que não é objeto, mas assinado: 400", async () => {
+    for (const body of ["{nope", "null", "3", '"x"']) {
+      const req = new NextRequest("http://localhost/webhooks/hevy", { method: "POST", headers: { "hevy-signature": sign(body) }, body });
+      expect((await POST(req)).status, body).toBe(400);
+    }
+  });
+
+  it("geração falha: não queima o workoutId, a Hevy reenvia e a página sai", async () => {
+    const payload = created(hevyUserId);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    const res = await POST(webhook(payload));
+    await runAfter();
+    expect(res.status).toBe(500); // a Hevy só reenvia o que não recebeu 200
+    expect(await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.workoutId, payload.workoutId))).toHaveLength(0);
+
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await POST(webhook(payload))).status).toBe(200);
+    await runAfter();
+    expect(await pages()).toHaveLength(1);
+  });
+
+  it("entregas simultâneas do mesmo treino geram uma página só", async () => {
+    const payload = created(hevyUserId);
+    const res = await Promise.all(Array.from({ length: 5 }, () => POST(webhook(payload))));
+    await runAfter();
+    expect(res.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(await pages()).toHaveLength(1);
   });
 });

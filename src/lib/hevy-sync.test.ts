@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { eq, like } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as erase } from "@/app/erase/route";
@@ -105,6 +105,9 @@ afterAll(async () => {
 
 describe("primeiro sync", () => {
   it("baixa todos os treinos (10 por página) e os exercise templates", async () => {
+    // Outro lifter com um treino "w1" no banco não pode atrapalhar a leitura.
+    const other = await newLifter();
+    await db.insert(workouts).values({ lifterId: other, id: "w1", startTime: new Date(0), data: { title: "De outro" } });
     await syncLifter(lifterId);
 
     expect(await cachedIds()).toHaveLength(23);
@@ -114,7 +117,7 @@ describe("primeiro sync", () => {
     expect(workoutPages.every((u) => u.searchParams.get("pageSize") === "10")).toBe(true);
     expect(await syncedAt()).toBeInstanceOf(Date);
 
-    const [w] = await db.select().from(workouts).where(eq(workouts.id, "w1"));
+    const [w] = await db.select().from(workouts).where(and(eq(workouts.lifterId, lifterId), eq(workouts.id, "w1")));
     expect(w.data).toMatchObject({ title: "Treino w1" });
     expect(w.startTime.toISOString()).toBe("2026-12-01T09:00:00.000Z");
   });
@@ -131,6 +134,28 @@ describe("primeiro sync", () => {
     await expect(syncLifter(lifterId)).rejects.toThrow("HTTP 500");
     expect(await cachedIds()).toEqual([]);
     expect(await syncedAt()).toBeNull();
+  });
+});
+
+describe("token recusado pela API", () => {
+  const tokenFailedAt = async () =>
+    (await db.select({ t: lifters.tokenFailedAt }).from(lifters).where(eq(lifters.id, lifterId)))[0]?.t;
+
+  it("401 com access token ainda válido marca token_failed_at (entra na retenção)", async () => {
+    api.fail(401);
+    await expect(syncLifter(lifterId)).rejects.toThrow("HTTP 401");
+    expect(await tokenFailedAt()).toBeInstanceOf(Date);
+  });
+
+  it("500 não marca; sync que volta a funcionar limpa a marca", async () => {
+    api.fail(500);
+    await expect(syncLifter(lifterId)).rejects.toThrow("HTTP 500");
+    expect(await tokenFailedAt()).toBeNull();
+
+    await db.update(lifters).set({ tokenFailedAt: new Date() }).where(eq(lifters.id, lifterId));
+    api.fail(0);
+    await syncLifter(lifterId);
+    expect(await tokenFailedAt()).toBeNull();
   });
 });
 
@@ -151,7 +176,7 @@ describe("sync por eventos", () => {
     expect(ids).not.toContain("w3");
     expect(ids).toContain("w99");
     expect(ids).toHaveLength(23);
-    const [w5] = await db.select().from(workouts).where(eq(workouts.id, "w5"));
+    const [w5] = await db.select().from(workouts).where(and(eq(workouts.lifterId, lifterId), eq(workouts.id, "w5")));
     expect(w5.data).toMatchObject({ title: "Editado" });
 
     // Só chama events, com since = cursor menos a margem de relógio.

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { entries, exerciseTemplates, lifters, workouts } from "@/db/schema";
-import { getAccessToken } from "./hevy-oauth";
+import { getAccessToken, markTokenFailed, TokenRejected } from "./hevy-oauth";
 
 export const HEVY_API_URL = "https://api.hevyapp.com";
 // O cursor volta um pouco para não perder eventos por diferença de relógio; reaplicar é idempotente.
@@ -24,6 +24,8 @@ async function getAll<T>(token: string, path: string, key: string, pageSize: num
     const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
     // shortcut: tratamos 404 como "acabaram as páginas"; confirmar com a API real quando tivermos o client ID.
     if (res.status === 404) break;
+    // 401 com access token ainda dentro da validade: o lifter revogou o acesso na Hevy.
+    if (res.status === 401) throw new TokenRejected(`Hevy ${path}: HTTP 401`);
     if (!res.ok) throw new Error(`Hevy ${path}: HTTP ${res.status}`);
     const body = await res.json();
     items.push(...(body[key] as T[]));
@@ -48,7 +50,7 @@ async function fullSync(lifterId: string, token: string) {
     if (ts.length) {
       await tx.insert(exerciseTemplates).values(ts.map((t) => ({ lifterId, id: t.id, data: t }))).onConflictDoNothing();
     }
-    await tx.update(lifters).set({ syncedAt: startedAt }).where(eq(lifters.id, lifterId));
+    await tx.update(lifters).set({ syncedAt: startedAt, tokenFailedAt: null }).where(eq(lifters.id, lifterId));
   });
 }
 
@@ -74,7 +76,7 @@ async function eventsSync(lifterId: string, token: string, since: Date) {
           .onConflictDoUpdate({ target: [workouts.lifterId, workouts.id], set: { startTime: row.startTime, data: row.data } });
       }
     }
-    await tx.update(lifters).set({ syncedAt: startedAt }).where(eq(lifters.id, lifterId));
+    await tx.update(lifters).set({ syncedAt: startedAt, tokenFailedAt: null }).where(eq(lifters.id, lifterId));
   });
 }
 
@@ -86,8 +88,13 @@ export async function syncLifter(lifterId: string): Promise<void> {
   const [l] = await db.select({ syncedAt: lifters.syncedAt }).from(lifters).where(eq(lifters.id, lifterId));
   if (!l) return;
   const token = await getAccessToken(lifterId);
-  if (l.syncedAt) await eventsSync(lifterId, token, l.syncedAt);
-  else await fullSync(lifterId, token);
+  try {
+    if (l.syncedAt) await eventsSync(lifterId, token, l.syncedAt);
+    else await fullSync(lifterId, token);
+  } catch (err) {
+    if (err instanceof TokenRejected) await markTokenFailed(lifterId);
+    throw err;
+  }
 }
 
 /**

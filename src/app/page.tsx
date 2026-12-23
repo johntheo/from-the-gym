@@ -6,6 +6,7 @@ import { getLifter, markSeen } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { ensureLogbook, recados } from "@/logbook/logbook";
+import { Erased } from "./erased";
 import { LockerNote, Logbook, nameOf } from "./logbook-view";
 
 const ERRORS: Record<string, string> = {
@@ -60,7 +61,15 @@ async function Connection({ searchParams }: { searchParams: Params }) {
 
   return (
     <>
-      {params.erased && <p role="status">Your data was erased. Hevy is still connected.</p>}
+      {lifter.tokenFailedAt && (
+        <>
+          <LockerNote alert role="ex" text="Hevy stopped letting us in. Reconnect, or everything here is deleted within 7 days." />
+          <p>
+            <a className="tape" href="/oauth/connect">Reconnect Hevy</a>
+          </p>
+        </>
+      )}
+      {params.erased && <Erased />}
       <Logbook {...logbook} />
       {!logbook.workoutCount && (
         <p>

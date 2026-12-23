@@ -13,11 +13,15 @@ Uma afirmação verificável e com número, calculada a partir dos dados Hevy do
 _Avoid_: insight, stat, dado
 
 **Personagem**:
-Um equipamento da academia com personalidade fixa, que fala sobre o lifter (The Squat Rack, The Flat Bench, The Foam Roller…).
+Quem escreve no diário, sempre com a mesma voz: um equipamento (The Crunch Machine), um músculo ou grupo muscular (Abdominals), o armário ou um dia da semana.
 _Avoid_: bot, mascote, avatar
 
+**Elenco**:
+O conjunto de personagens de um lifter, cada um com um papel fixo (grudento, ex magoado, noir, exausto…).
+_Avoid_: cast, time
+
 **Escalação**:
-A atribuição de cada exercício e de cada fato a um personagem.
+A atribuição de cada fato a um personagem do elenco.
 _Avoid_: mapping, classificação
 
 **Entrada**:

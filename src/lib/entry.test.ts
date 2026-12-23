@@ -77,6 +77,17 @@ describe("lifterEntry", () => {
     expect(noteMeta(entry, entry.timeZone)).toBe("Late Night ·\u00a011:50\u00a0PM");
     expect(cardFileName(entry, "1x1")).toContain("-2026-12-22-");
   });
+
+  it("QA 58: its workout deleted in Hevy: the page, card and file keep the stored day, at the time it was written", async () => {
+    const la = await newLifter();
+    await db.update(lifters).set({ timeZone: "America/Los_Angeles" }).where(eq(lifters.id, la));
+    // Written Dec 23, 11:06 AM in LA, for a Dec 19 workout since deleted: no workouts row.
+    const [page] = await db.insert(entries).values({ ...row, lifterId: la, kind: "entry", workoutId: "w-gone", day: "2026-12-19", createdAt: new Date("2026-12-23T19:06:00Z") }).returning();
+    const entry = (await lifterEntry(signSession(la), page.id))!;
+    expect(dayOf(noteAt(entry), entry.timeZone)).toBe("December 19");
+    expect(noteMeta(entry, entry.timeZone)).toBe("Your logbook ·\u00a011:06\u00a0AM");
+    expect(cardFileName(entry, "1x1")).toContain("-2026-12-19-");
+  });
 });
 
 describe("adoptZone", () => {

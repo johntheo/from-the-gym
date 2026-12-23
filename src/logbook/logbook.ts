@@ -5,6 +5,7 @@ import { entries, workouts } from "@/db/schema";
 import { extractFacts, type FactsInput } from "@/facts/facts";
 import { januaryGhost } from "@/facts/personas/january-ghost";
 import { byDay } from "@/lib/days";
+import { pageStart } from "@/lib/entry";
 import { fallbackText } from "@/writer/writer";
 
 export function logbookCastings(input: FactsInput) {
@@ -29,12 +30,12 @@ export const FEED_DAYS = 30;
  * The lifter's diary by day (src/lib/days.ts): the newest `days` days that have notes, all of each.
  * Days with notes, not calendar days: a lifter whose last workouts are months old still sees them. `more`: older days exist.
  * A note's day is its noteAt (workout start for a page, else when it was left) in `timeZone` (lifterZone), the zone its
- * time shows in: the stored entries.day can be another zone's (QA 57).
+ * time shows in: the stored entries.day can be another zone's (QA 57). A page whose workout is gone keeps its stored day (QA 58).
  */
 export async function diaryFeed(lifterId: string, timeZone: string, days = FEED_DAYS) {
   const mine = eq(entries.lifterId, lifterId);
   const workout = and(eq(workouts.lifterId, entries.lifterId), eq(workouts.id, entries.workoutId));
-  const at = sql`case when ${entries.kind} = 'note' then ${entries.createdAt} else coalesce(${workouts.startTime}, ${entries.createdAt}) end`;
+  const at = sql`case when ${entries.kind} = 'note' then ${entries.createdAt} else ${pageStart(timeZone)} end`;
   const day = sql<string>`to_char(${at} at time zone ${timeZone}, 'YYYY-MM-DD')`;
   // "1": the selected day; repeating `day` here would bind new params, which DISTINCT rejects.
   const shown = await db.selectDistinct({ day }).from(entries).leftJoin(workouts, workout).where(mine).orderBy(sql`1 desc`).limit(days + 1);
@@ -46,7 +47,7 @@ export async function diaryFeed(lifterId: string, timeZone: string, days = FEED_
       createdAt: entries.createdAt, day, readAt: entries.readAt,
       workoutId: entries.workoutId, attachedAt: entries.attachedAt, attachPendingMedia: entries.attachPendingMedia,
       // Shown to the lifter only, never sent to the LLM.
-      title: sql<string | null>`${workouts.data}->>'title'`, startTime: workouts.startTime,
+      title: sql<string | null>`${workouts.data}->>'title'`, startTime: pageStart(timeZone),
     })
     .from(entries)
     .leftJoin(workouts, workout)

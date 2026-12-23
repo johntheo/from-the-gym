@@ -8,6 +8,7 @@
 
 .preview {
   display: flex;
+  flex-wrap: wrap; /* at 160 px the caption goes under the thumbnail instead of being cut */
   gap: var(--space-4);
   align-items: center;
 }
@@ -23,6 +24,8 @@
   transform: rotate(-2deg);
 }
 .preview p {
+  flex: 1 1 8rem;
+  min-width: 0;
   margin: 0;
   font-size: var(--text-sm);
 }
@@ -66,7 +69,8 @@
 
 .downloads {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Two side by side; one per row when they don't fit (160 px). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
   gap: var(--space-3);
 }
 
@@ -165,4 +169,18 @@
   .share {
     transform: none;
   }
+}
+
+/* Already on Hevy: said once, on a strip of tape (text, not a dead button); the link under it is the only control. */
+.onHevy {
+  align-self: flex-start;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  background: var(--tape);
+  color: var(--ink);
+  font: var(--text-sm) var(--font-type);
+  box-shadow: var(--shadow-note);
+  transform: rotate(-1.5deg);
 }

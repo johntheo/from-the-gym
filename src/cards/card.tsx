@@ -25,11 +25,11 @@ const TAPE = "#E9D9A6"; // --tape (#58)
 const SHADOW_NOTE = "0 1px 0 rgba(0,0,0,0.15), 0 6px 14px -6px rgba(0,0,0,0.45)";
 export const TAPE_TEXT = "What does your gym think?";
 export const NOTE_TAPE_TEXT = "My gym left me a note.";
-const LOGO_RATIO = 381.96 / 92; // viewBox of brand/logo-lockup-horizontal-on-dark.svg
+export const DOMAIN = "FromTheGym.xyz"; // next to the mark, so whoever sees the image finds the site
 
 // Everything in card pixels. The note is the paper; the locker green shows around it and holds the logo.
 // 1:1: text stays ≥150px from the sides, so Instagram's 3:4 profile grid doesn't crop it.
-// 9:16: art and tape stay out of the top and bottom 270px, where the Stories UI sits; the logo ends ~330px above the bottom, clear of the reply bar.
+// 9:16: art and tape stay out of the top and bottom 270px, where the Stories UI sits; the mark and domain end ~330px above the bottom, clear of the reply bar.
 export const LAYOUT = {
   "1x1": {
     width: 1080, height: 1080, note: { top: 36, bottom: 930 }, left: 156, right: 150,
@@ -158,7 +158,7 @@ const loadFonts = () =>
 
 let logo: Promise<string> | undefined;
 const loadLogo = () =>
-  (logo ??= readFile(join(process.cwd(), "src/cards/brand/logo-lockup-horizontal-on-dark.svg")).then(
+  (logo ??= readFile(join(process.cwd(), "src/cards/brand/logo-mark-small.svg")).then(
     (b) => `data:image/svg+xml;base64,${b.toString("base64")}`,
     (err) => {
       logo = undefined;
@@ -166,7 +166,8 @@ const loadLogo = () =>
     },
   ));
 
-/** The tape with the card's line, and the logo under it: the same on both kinds. */
+/** The tape with the card's line, and the mark with the domain under it: the same on both kinds. */
+// logo-mark-small: the card is seen at 300–390 px (preview, Hevy's feed), where the 60 px mark is under logo-mark.svg's 24 px minimum.
 async function footer(format: CardFormat, line: string) {
   const L = LAYOUT[format];
   return (
@@ -181,14 +182,16 @@ async function footer(format: CardFormat, line: string) {
           {line}
         </div>
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
-      <img
-        src={await loadLogo()}
-        width={Math.round(L.logo * LOGO_RATIO)}
-        height={L.logo}
-        alt=""
-        style={{ position: "absolute", top: L.logoTop, left: Math.round((L.width - L.logo * LOGO_RATIO) / 2) }}
-      />
+      <div
+        style={{
+          position: "absolute", left: 0, width: L.width, top: L.logoTop, height: L.logo, display: "flex", alignItems: "center", justifyContent: "center", gap: Math.round(L.logo * 0.25),
+          fontFamily: "Special Elite", fontSize: Math.round(L.logo * 0.62), color: PAPER, letterSpacing: "0.02em",
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
+        <img src={await loadLogo()} width={L.logo} height={L.logo} alt="" />
+        {DOMAIN}
+      </div>
     </>
   );
 }

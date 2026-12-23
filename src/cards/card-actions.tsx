@@ -54,7 +54,7 @@ export function CardActions({
 }: {
   entryId: string;
   createdAt: Date;
-  attachToHevy?: { off: string | null; added: boolean };
+  attachToHevy?: { off: string | null; added: boolean; workoutId: string | null };
   caption?: ReactNode;
   sub?: string;
 }) {
@@ -133,7 +133,7 @@ export function CardActions({
       {attachToHevy && (
         <>
           <h3 className={styles.label}>Hevy</h3>
-          <AttachToHevy entryId={entryId} off={attachToHevy.off} added={attachToHevy.added} />
+          <AttachToHevy entryId={entryId} off={attachToHevy.off} added={attachToHevy.added} workoutId={attachToHevy.workoutId} />
         </>
       )}
     </div>

@@ -19,7 +19,7 @@
   --font-hand: "Reenie Beanie", cursive;          /* personagens. Nunca abaixo de 28px */
   --font-type: "Special Elite", ui-monospace, monospace; /* UI, rótulos, botões */
   --text-xs: 14px;  --text-sm: 16px;  --text-md: 20px;
-  --hand-md: 32px;  --hand-lg: 44px;  --hand-xl: 64px;
+  --hand-md: 32px;  --hand-day: 36px;  --hand-lg: 44px;  --hand-xl: 64px; /* --hand-day: day headings and /entries/:id */
   --leading-ruled: 1.375; /* 32px de mão = 44px de pauta */
 
   /* espaço: base 4 */
@@ -119,16 +119,22 @@ a.tape:hover { transform: rotate(-1deg); }
   cursor: pointer;
 }
 
+/* The back arrow (layout A's back bar): left of the mark, a 44 px target; the mark then sits after it, not at the far right. */
+.appbar .back { flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin-left: calc(-1 * var(--space-2)); color: var(--paper); }
+.appbar .back + .brand { margin-right: auto; margin-left: calc(-1 * var(--space-2)); }
 .appbar .bar-actions { display: flex; align-items: center; flex: none; }
 /* Unread count on the bell: tape with ink (10.08:1), ringed in the bar colour. Bumps when it changes. */
 .appbar .bell .count { position: absolute; top: 4px; right: 0; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--tape); color: var(--ink); font: 13px/20px var(--font-type); text-align: center; box-shadow: 0 0 0 2px var(--locker-deep); }
 @media (prefers-reduced-motion: no-preference) { .appbar .bell .count { animation: bump 220ms cubic-bezier(.3,.7,.4,1); } }
 @keyframes bump { 50% { transform: scale(1.18); } }
 
+/* /entries/:id: the page's title at the feed's day-heading size, not a hero. */
+.entry-h { font-size: var(--hand-day); line-height: 1.1; margin: 0; color: var(--paper); }
+
 /* The diary by day: a handwritten heading per day, its notes under it. */
 .day { scroll-margin-top: calc(var(--bar) + var(--space-2)); }
 .day + .day, .day + .after { margin-top: var(--space-6); }
-.day-h { display: inline-block; position: relative; font: 400 36px/1.1 var(--font-hand); color: var(--paper); margin: var(--space-3) var(--space-1) var(--space-3); }
+.day-h { display: inline-block; position: relative; font: 400 var(--hand-day)/1.1 var(--font-hand); color: var(--paper); margin: var(--space-3) var(--space-1) var(--space-3); }
 .day-h svg { position: absolute; left: -2px; bottom: -2px; width: calc(100% + 8px); height: 8px; }
 .day-h svg path { fill: none; stroke: var(--chalk); stroke-width: 2; stroke-linecap: round; }
 .day.pending .day-h { color: var(--chalk); }

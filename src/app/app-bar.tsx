@@ -6,10 +6,18 @@ import { Sheet } from "./sheet";
 
 /**
  * The bar on top of every page: the mark and wordmark (link home), the `bell` (signed in) and the menu, a sheet with `menu` inside.
+ * `back`: a page under the Logbook gets the back arrow before the mark (layout A's back bar), labelled with where it goes.
  */
-export function AppBar({ menu, menuTitle = "Your locker", bell }: { menu?: ReactNode; menuTitle?: string; bell?: ReactNode }) {
+export function AppBar({ menu, menuTitle = "Your locker", bell, back }: { menu?: ReactNode; menuTitle?: string; bell?: ReactNode; back?: { href: string; label: string } }) {
   return (
     <header className="appbar">
+      {back && (
+        <Link href={back.href} className="back" aria-label={back.label}>
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 12.2C14.6 11.8 9.6 12.3 4.4 12M10.2 5.8L4.2 12l6.2 6.2" />
+          </svg>
+        </Link>
+      )}
       <Link href="/" className="brand">
         {/* The brand's lockup for dark backgrounds (docs/brand/README.md): the mark at ~34px and the wordmark in paper. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG, nothing for next/image to optimize */}

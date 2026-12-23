@@ -84,7 +84,7 @@ function NoteCard({ note, i, day, timeZone }: { note: Note; i: number; day: stri
             }
             sub={recado ? "A note left in your locker. Story card, 9:16." : undefined}
             // Add to Hevy only on a workout's page.
-            attachToHevy={recado ? undefined : { off: attachOff(note), added: !!note.attachedAt && note.attachPendingMedia === null }}
+            attachToHevy={recado ? undefined : { off: attachOff(note), added: !!note.attachedAt && note.attachPendingMedia === null, workoutId: note.workoutId }}
           />
         </Sheet>
       </div>

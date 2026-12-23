@@ -8,7 +8,7 @@ import { benchBro } from "@/facts/personas/bench-bro";
 import { emptyAccount } from "@/facts/personas/empty-account";
 import { januaryGhost } from "@/facts/personas/january-ghost";
 import { newAccount } from "@/facts/personas/new-account";
-import { checkText, fallbackText, keyNumber, NOTE_MAX_CHARS, openRouterLlm, saveWritings, write, writeAll, type Llm } from "./writer";
+import { checkText, clip, fallbackText, keyNumber, NOTE_MAX_CHARS, openRouterLlm, saveWritings, write, writeAll, type Llm } from "./writer";
 
 const personas = { "Bench Bro": benchBro, "January Ghost": januaryGhost, "conta nova": newAccount, "conta vazia": emptyAccount };
 
@@ -46,6 +46,9 @@ describe("validação", () => {
     expect(checkText("192 days. You left in the rain.", "192", "entry", fact)).toMatch(/weather \(rain\)/);
     expect(checkText("9 Morning Pushes, all you.", "9", "entry", { title: "Morning Push", count: 9 })).toBeNull();
     expect(checkText("192 days. Tonight you came back.", "192", "entry", fact)).toMatch(/Tonight/);
+    // Palavra inteira: "Chest Training" não libera "rain", "Knight Press" não libera "night".
+    expect(checkText("9 times you trained in the rain.", "9", "entry", { title: "Chest Training", count: 9 })).toMatch(/rain/);
+    expect(checkText("9 times you came at night.", "9", "entry", { title: "Knight Press", count: 9 })).toMatch(/night/);
   });
 
   it("regenera quando a LLM inventa o dia ou o clima", async () => {
@@ -65,8 +68,12 @@ describe("validação", () => {
   it("segunda pessoa e nunca fala de corpo", () => {
     expect(checkText("He came 9 times.", "9", "entry")).toMatch(/you/);
     expect(checkText("9 times you shut my door like a man with secrets.", "9", "entry")).toMatch(/gendered/);
-    for (const w of ["Dames", "dames", "men", "Women", "guys", "girls", "ladies", "dudes", "bros", "sirs", "gentlemen", "boys", "himself"])
+    for (const w of ["Dames", "dames", "men", "Women", "guys", "girls", "ladies", "dudes", "bros", "sirs", "gentlemen", "boys", "himself",
+      "gal", "gals", "king", "Kings", "queen", "queens", "fella", "fellas", "fellow", "lad", "lads", "lass", "lassie", "mister", "Mr", "Mrs", "Ms",
+      "bruh", "bruv", "brah", "Doll", "dolls", "dollface", "bro", "broski", "brosef", "sis", "sisters", "brothers", "babe", "dad", "mom"])
       expect(checkText(`9 times you came. ${w} noticed.`, "9", "entry"), w).toMatch(/gendered/);
+    expect(checkText("Doll, I never moved. You did, 9 times.", "9", "entry")).toMatch(/gendered/);
+    expect(checkText("I miss you. 9 times, gone.", "9", "entry")).toBeNull();
     expect(checkText("You came 9 times and your belly noticed.", "9", "entry")).toMatch(/body/);
     expect(checkText("9 sessions. Your body deserves better.", "9", "entry")).toMatch(/body/);
   });
@@ -109,6 +116,20 @@ describe("texto pronto com título longo (~100 caracteres)", () => {
         const text = fallbackText(c, facts, kind);
         expect(checkText(text, keyNumber(c, facts), kind, facts[c.fact]), `${c.type} ${kind}: ${text}`).toBeNull();
       }
+  });
+});
+
+describe("clip", () => {
+  it("não parte emoji ao meio", () => {
+    const out = clip(`a${"💪".repeat(30)}`);
+    expect(out).toBe(`a${"💪".repeat(19)}…`);
+    expect(out).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
+  });
+  it("não corta uma palavra a mais quando o corte cai num espaço", () => {
+    const t = "Pull Legs Upper Lower Chest Back Day Arm Abs";
+    expect([t.length, t[40]]).toEqual([44, " "]);
+    expect(clip(t)).toBe("Pull Legs Upper Lower Chest Back Day Arm…");
+    expect(clip("Pull Legs Upper Lower Chest Back Day Armsxyz")).toBe("Pull Legs Upper Lower Chest Back Day…");
   });
 });
 

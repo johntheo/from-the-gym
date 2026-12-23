@@ -12,6 +12,8 @@ import { HEVY_API_URL, syncLifter } from "./hevy-sync";
 import { SESSION_COOKIE, signSession } from "./session";
 
 vi.mock("@vercel/analytics/server", () => ({ track: vi.fn(async () => {}) }));
+// after() só existe dentro de um request do Next: aqui roda na hora, sem segurar a resposta (como o Next).
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: (cb: () => unknown) => void cb() }));
 
 const workout = (id: string, updated = "2026-12-01T10:00:00Z") => ({
   id,
@@ -232,6 +234,12 @@ describe("sync por eventos", () => {
 describe("Erase my data", () => {
   const eraseReq = (cookie: string) =>
     new NextRequest("http://localhost:3000/erase", { method: "POST", headers: { cookie: `${SESSION_COOKIE}=${cookie}` } });
+
+  it("endpoint do analytics que não responde não segura o Erase", async () => {
+    vi.mocked(track).mockImplementationOnce(() => new Promise(() => {}));
+    expect((await erase(eraseReq(signSession(lifterId)))).status).toBe(303);
+    vi.mocked(track).mockClear();
+  });
 
   it("apaga o cache e as entradas, mantém a conexão e o histórico antigo não volta", async () => {
     await syncLifter(lifterId);

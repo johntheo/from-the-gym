@@ -24,3 +24,11 @@ export const dayLabel = (d: Date, timeZone?: string) =>
 
 /** Writes the browser's zone into TZ_COOKIE; inlined in layout.tsx so it runs before any page reads it. */
 export const TZ_SCRIPT = `try{document.cookie="${TZ_COOKIE}="+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)+";path=/;max-age=31536000;samesite=lax"}catch(e){}`;
+
+/**
+ * For a page rendered in `zone` from the tz cookie (or UTC without it): if the browser's zone differs (the first visit,
+ * before TZ_SCRIPT wrote the cookie, or a trip), reload once, hidden, so the wrong day never shows. Once per tab, so
+ * cookies turned off can't loop. `zone` passed validZone, so it's a plain IANA name, safe inside the script.
+ */
+export const zoneCheckScript = (zone: string) =>
+  `try{if(Intl.DateTimeFormat().resolvedOptions().timeZone!==${JSON.stringify(zone)}&&!sessionStorage.getItem("tz-reload")){sessionStorage.setItem("tz-reload","1");document.documentElement.style.visibility="hidden";location.reload()}}catch(e){}`;

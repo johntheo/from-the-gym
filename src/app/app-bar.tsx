@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import lockup from "../../brand/logo-lockup-horizontal-on-dark.svg";
+import { ConnectHevy } from "./connect-hevy";
 import { Sheet } from "./sheet";
 
 /**
@@ -45,7 +46,7 @@ export function AppBar({ menu, menuTitle = "Your locker", newNotes = 0, back }: 
 }
 
 /** One row of a menu sheet: a link with a title, an optional line under it, and an optional badge. */
-export function MenuLink({ href, title, sub, badge, plain }: { href: string; title: string; sub?: string; badge?: string; plain?: boolean }) {
+export function MenuLink({ href, title, sub, badge, connect }: { href: string; title: string; sub?: string; badge?: string; connect?: boolean }) {
   const body = (
     <>
       <span className="row-text">
@@ -58,12 +59,12 @@ export function MenuLink({ href, title, sub, badge, plain }: { href: string; tit
       </svg>
     </>
   );
-  // OAuth and other non-page routes go through a plain <a>. `replace` swaps the open sheet's history entry for the new page, so Back leaves in one step
+  // Connect Hevy (OAuth, a route) goes through a plain <a>. `replace` swaps the open sheet's history entry for the new page, so Back leaves in one step
   // (`data-replace` does the same for the plain <a>, in Sheet).
-  return plain ? (
-    <a className="row" href={href} data-replace>
+  return connect ? (
+    <ConnectHevy source="menu" className="row" data-replace>
       {body}
-    </a>
+    </ConnectHevy>
   ) : (
     <Link className="row" href={href} replace>
       {body}
@@ -75,7 +76,7 @@ export function MenuLink({ href, title, sub, badge, plain }: { href: string; tit
 export const OutMenu = () => (
   <>
     <nav aria-label="From the Gym">
-      <MenuLink plain href="/oauth/connect" title="Connect Hevy" sub="Read-only. We never change your workouts unless you ask." />
+      <MenuLink connect href="/oauth/connect" title="Connect Hevy" sub="Read-only. We never change your workouts unless you ask." />
       <MenuLink href="/example" title="Read an example diary" />
       <MenuLink href="/privacy" title="Privacy" />
     </nav>

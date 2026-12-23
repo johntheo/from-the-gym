@@ -183,6 +183,8 @@ describe("POST /webhooks/hevy", () => {
     hevyDown();
     expect(await retryDeliveries({ lifterIds: [lifterId] })).toEqual({ retried: 2, delivered: 0 });
     expect(await delivery(stuck.workoutId)).toMatchObject({ attempts: MAX_ATTEMPTS });
+    const gaveUp = vi.mocked(console.error).mock.calls.filter(([msg]) => String(msg).includes("esgotou"));
+    expect(gaveUp).toEqual([[`webhook: entrega ${stuck.workoutId} esgotou as ${MAX_ATTEMPTS} tentativas; a página não sai`]]);
 
     vi.stubGlobal("fetch", fetchMock);
     expect(await retryDeliveries({ lifterIds: [lifterId] })).toEqual({ retried: 1, delivered: 1 });

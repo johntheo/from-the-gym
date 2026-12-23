@@ -12,6 +12,7 @@ import { AppBar } from "../app-bar";
 import { LoadingStack, LooseNote, NoteStack } from "../logbook-view";
 import { MarkNotesRead, RecadoButtons } from "../recado-buttons";
 import { Revalidate } from "../revalidate";
+import { ZoneCheck } from "../zone-check";
 
 export const metadata: Metadata = { title: "Notes left for you · From the Gym" };
 
@@ -32,6 +33,7 @@ export async function Notes({ searchParams }: { searchParams: Params }) {
   return (
     <>
       <Revalidate stamp={crypto.randomUUID()} />
+      <ZoneCheck zone={timeZone} cookie={jar.get(TZ_COOKIE)?.value} />
       <div className="note">
         <RecadoButtons />
       </div>

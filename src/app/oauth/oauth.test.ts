@@ -15,6 +15,8 @@ import { POST as disconnect } from "./disconnect/route";
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
   connection: async () => {},
+  // after() só existe dentro de um request do Next: aqui roda na hora, sem segurar a resposta (como o Next).
+  after: (cb: () => unknown) => void cb(),
 }));
 
 vi.mock("@vercel/analytics/server", () => ({ track: vi.fn(async () => {}) }));
@@ -252,6 +254,34 @@ describe("analytics (Vercel Web Analytics)", () => {
       ["hevy_connect_failed", { reason: "denied" }],
       ["hevy_connect_failed", { reason: "hevy" }],
     ]);
+  });
+
+  it("endpoint do analytics que não responde não segura o login nem o disconnect", async () => {
+    vi.mocked(track).mockImplementation(() => new Promise(() => {}));
+    const { cb, session } = await connectFlow();
+    expect(cb.status).toBe(307);
+    expect((await disconnect(req("/oauth/disconnect", { [SESSION_COOKIE]: session! }, "POST"))).status).toBe(303);
+    vi.mocked(track).mockImplementation(async () => {});
+  });
+
+  it("nenhum evento leva a query do callback (code e state), nem pela URL do request context da Vercel", async () => {
+    const CONTEXT = Symbol.for("@vercel/request-context");
+    const holder = globalThis as { [CONTEXT]?: unknown };
+    const seen: unknown[] = [];
+    vi.mocked(track).mockImplementation(async (_name, _props, options) => {
+      seen.push((holder[CONTEXT] as { get: () => { url?: string } }).get().url, options);
+    });
+    holder[CONTEXT] = { get: () => ({ url: `${BASE}/oauth/callback?code=good-code&state=s` }) };
+    try {
+      await callback(req("/oauth/callback?code=good-code&state=a", { [STATE_COOKIE]: "b" }));
+      await connectFlow();
+    } finally {
+      delete holder[CONTEXT];
+      vi.mocked(track).mockImplementation(async () => {});
+    }
+    expect(seen).toHaveLength(4);
+    expect(JSON.stringify(seen)).not.toMatch(/code|state=|\?/);
+    expect(seen[1]).toMatchObject({ headers: { referer: `${BASE}/oauth/callback` } });
   });
 
   it("disconnect manda hevy_disconnect; com cookie forjado, nada", async () => {

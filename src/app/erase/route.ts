@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   const lifterId = verifySession(request.cookies.get(SESSION_COOKIE)?.value);
   if (lifterId) {
     await eraseLifterData(lifterId);
-    await trackServer("erase_data", request);
+    trackServer("erase_data", request);
   }
   return NextResponse.redirect(new URL("/?erased=1", request.url), 303);
 }

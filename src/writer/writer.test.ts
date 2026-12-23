@@ -260,7 +260,8 @@ describe("banco", () => {
     const rows = await db.select().from(entries).where(eq(entries.lifterId, id));
     expect(rows).toHaveLength(castings.length + 1);
     expect(rows.filter((r) => r.kind === "note")).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ fact: castings[0].fact, type: castings[0].type, character: castings[0].character, role: castings[0].role, source: "fallback" });
+    // Same created_at for all: find the row instead of trusting the order (QA 49).
+    expect(rows.find((r) => r.kind === "entry" && r.fact === castings[0].fact)).toMatchObject({ fact: castings[0].fact, type: castings[0].type, character: castings[0].character, role: castings[0].role, source: "fallback" });
 
     await db.delete(lifters).where(eq(lifters.id, id));
     expect(await db.select().from(entries).where(eq(entries.lifterId, id))).toHaveLength(0);

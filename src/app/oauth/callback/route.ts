@@ -12,8 +12,8 @@ function sameState(a: string | null, b: string | undefined) {
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const home = new URL("/", request.url);
-  const fail = async (reason: string) => {
-    await trackServer("hevy_connect_failed", request, { reason });
+  const fail = (reason: string) => {
+    trackServer("hevy_connect_failed", request, { reason });
     home.searchParams.set("error", reason);
     const res = NextResponse.redirect(home);
     res.cookies.delete({ name: STATE_COOKIE, path: "/oauth" });
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     return fail("hevy");
   }
 
-  await trackServer("hevy_connected", request);
+  trackServer("hevy_connected", request);
   const res = NextResponse.redirect(home);
   res.cookies.delete({ name: STATE_COOKIE, path: "/oauth" });
   res.cookies.set(SESSION_COOKIE, signSession(lifterId), {

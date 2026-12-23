@@ -10,6 +10,7 @@ import { ensureLogbook, recados } from "@/logbook/logbook";
 import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
 import { ErrorNote, HevyAlert, LockerNote, Logbook, LooseNote, nameOf } from "./logbook-view";
+import { RecadoButtons } from "./recado-buttons";
 
 const ERRORS: Record<string, string> = {
   denied: "You didn't connect Hevy. Nothing was saved.",
@@ -110,6 +111,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
       )}
 
       <h2>Notes left for you</h2>
+      {logbook.entries.length > 0 && <RecadoButtons />}
       {inbox.length ? (
         <>
           {recadoList(inbox.slice(0, RECADOS_SHOWN))}

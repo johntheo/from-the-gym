@@ -162,6 +162,20 @@ a.tape:hover { transform: rotate(-1deg); }
 .recados .who, .muted { font-size: var(--text-xs); color: var(--ink-muted); }
 .recados .who { text-transform: uppercase; letter-spacing: 0.08em; }
 details summary { cursor: pointer; }
+.recado-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-6); }
+.recado-actions p { flex-basis: 100%; margin: 0; }
+.recado-actions p:empty { display: none; }
+.recado-actions .tape { border: 0; cursor: pointer; }
+.recado-actions button:not(.tape) {
+  font: var(--text-sm) var(--font-type);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 0 var(--space-4);
+  cursor: pointer;
+}
+.recado-actions button:disabled { cursor: progress; opacity: 0.6; }
 
 .data { list-style: none; padding: 0; margin: 0; }
 .data li { margin: 0 0 var(--space-4); }

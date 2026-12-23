@@ -96,11 +96,13 @@ async function Connection({ searchParams }: { searchParams: Params }) {
         <HevyAlert daysLeft={daysLeft(lifter.tokenFailedAt)} />
       ) : (
         syncError && (
-          // Loading / again reruns the first sync (synced_at is still null); without JS it's a plain link.
+          // Loading / again reruns the first sync (synced_at is still null). A plain <a>, not Link: a full reload,
+          // so a double tap can't show the client router's stale answer (QA 28).
           <ErrorNote id="sync-error" title="HEVY DIDN'T ANSWER" text="I couldn't read your Hevy. Not you, them. Try again in a minute.">
-            <Link className="tape" href="/" prefetch={false}>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full reload on purpose (QA 28) */}
+            <a className="tape" href="/">
               Try again
-            </Link>
+            </a>
           </ErrorNote>
         )
       )}

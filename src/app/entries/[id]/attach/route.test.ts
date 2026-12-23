@@ -60,6 +60,7 @@ const newEntry = async (lifterId: string, workoutId: string | null = "from-webho
   )[0].id;
 
 const attachedAt = async (id: string) => (await db.select({ a: entries.attachedAt }).from(entries).where(eq(entries.id, id)))[0].a;
+const pending = async (id: string) => (await db.select({ p: entries.attachPendingMedia }).from(entries).where(eq(entries.id, id)))[0].p;
 
 beforeAll(async () => {
   vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
@@ -160,9 +161,9 @@ describe("POST /entries/:id/attach (the lifter confirmed)", () => {
     const id = await newEntry(owner);
     const res = await post(id);
     expect(res.status).toBe(201);
-    expect(calls).toHaveLength(1);
-    const [c] = calls;
-    expect(`${c.method} ${c.url.pathname}`).toBe("POST /v1/workouts/from-webhook/images");
+    // First how many photos the workout has (in case the upload times out), then the upload.
+    expect(calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual(["GET /v1/workouts/from-webhook", "POST /v1/workouts/from-webhook/images"]);
+    const c = calls[1];
     expect(c.type).toBe("image/png");
     expect(c.bytes).toBeGreaterThan(1000);
     expect(await attachedAt(id)).toBeInstanceOf(Date);
@@ -186,29 +187,98 @@ describe("POST /entries/:id/attach (the lifter confirmed)", () => {
     [413, /10 MB.*Download the square card/],
     [415, /format.*Download the square card/],
     [403, /reconnect/i],
+    [500, /try again/i],
+    [503, /try again/i],
   ])("turns Hevy's %i into a message and lets the lifter try again", async (status, message) => {
     postStatus = status;
     const id = await newEntry(owner);
     const res = await post(id);
-    expect(res.status).toBe(status);
+    expect(res.status).toBe(status >= 500 ? 502 : status);
     expect((await res.json()).error).toMatch(message);
     expect(await attachedAt(id)).toBeNull();
+    expect(await pending(id)).toBeNull();
   }, 30_000);
 
-  it("gives up when Hevy takes the upload and never answers, and lets the lifter try again", async () => {
+  /** Hevy takes the upload but answers after our timeout (QA 36): the image may be there, so the claim stays. */
+  const hevyHangsOnUpload = (landed: boolean) => {
     // The real timeout is HEVY_TIMEOUT_MS; shortened so the test doesn't wait 8 s.
     const timeout = AbortSignal.timeout.bind(AbortSignal);
     vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(50));
-    vi.stubGlobal("fetch", vi.fn((input: URL | string, init: RequestInit = {}) =>
-      new URL(input).protocol === "data:" ? realFetch(input, init) : new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal!.reason))),
-    ));
-    const id = await newEntry(owner);
+    vi.stubGlobal("fetch", vi.fn((input: URL | string, init: RequestInit = {}) => {
+      if (new URL(input).protocol === "data:") return realFetch(input, init);
+      if (init.method !== "POST") return fetchMock(input, init);
+      calls.push({ url: new URL(input), method: "POST", type: null, bytes: 0 });
+      return new Promise((_, reject) => init.signal?.addEventListener("abort", () => {
+        if (landed) media++; // Hevy saved it anyway
+        reject(init.signal!.reason);
+      }));
+    }));
+  };
+  const timedOut = async (id: string, landed: boolean) => {
+    media = 1;
+    hevyHangsOnUpload(landed);
     const res = await post(id);
     expect(res.status).toBe(502);
     expect((await res.json()).error).toMatch(/try again/i);
     expect(AbortSignal.timeout).toHaveBeenCalledWith(HEVY_TIMEOUT_MS);
-    expect(await attachedAt(id)).toBeNull();
     vi.restoreAllMocks();
+    vi.stubGlobal("fetch", fetchMock);
+    calls = [];
+  };
+
+  it("on a timeout keeps the page claimed and remembers how many photos the workout had", async () => {
+    const id = await newEntry(owner);
+    await timedOut(id, true);
+    expect(await attachedAt(id)).toBeInstanceOf(Date);
+    expect(await pending(id)).toBe(1);
+  }, 30_000);
+
+  it("after a timeout, the retry finds the photo on Hevy and doesn't upload it again", async () => {
+    const id = await newEntry(owner);
+    await timedOut(id, true);
+    const res = await post(id);
+    expect(res.status).toBe(201);
+    expect(calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual(["GET /v1/workouts/from-webhook"]);
+    expect(await attachedAt(id)).toBeInstanceOf(Date);
+    expect(await pending(id)).toBeNull();
+    expect((await get(id)).status).toBe(409);
+  }, 30_000);
+
+  it("after a timeout, opening the preview finds the photo on Hevy and turns the button off", async () => {
+    const id = await newEntry(owner);
+    await timedOut(id, true);
+    const res = await get(id);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/already/i);
+    expect(await pending(id)).toBeNull();
+    expect((await post(id)).status).toBe(409);
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+  }, 30_000);
+
+  it("after a timeout where nothing landed, the retry uploads once", async () => {
+    const id = await newEntry(owner);
+    await timedOut(id, false);
+    const res = await post(id);
+    expect(res.status).toBe(201);
+    expect(calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual(["GET /v1/workouts/from-webhook", "POST /v1/workouts/from-webhook/images"]);
+    expect(await pending(id)).toBeNull();
+  }, 30_000);
+
+  it("after a timeout, the preview frees the page when nothing landed", async () => {
+    const id = await newEntry(owner);
+    await timedOut(id, false);
+    expect((await get(id)).status).toBe(200);
+    expect(await attachedAt(id)).toBeNull();
+    expect(await pending(id)).toBeNull();
+  }, 30_000);
+
+  it("after a timeout, keeps the page pending when Hevy still doesn't answer the check", async () => {
+    const id = await newEntry(owner);
+    await timedOut(id, true);
+    getStatus = 503;
+    expect((await post(id)).status).toBe(502);
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    expect(await pending(id)).toBe(1);
   }, 30_000);
 
   it("never uploads a page with no workout, or someone else's", async () => {

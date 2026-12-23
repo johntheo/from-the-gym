@@ -69,6 +69,9 @@ export const entries = pgTable(
     workoutId: text("workout_id"),
     // "Add to my Hevy workout": marcado antes do POST e mantido depois do 201, para nunca anexar duas vezes.
     attachedAt: timestamp("attached_at", { withTimezone: true }),
+    // Set when the upload timed out (Hevy may have it anyway): the workout's photo count before the POST.
+    // The next try or preview GETs the workout first: more photos = added, same count = free for a new upload.
+    attachPendingMedia: integer("attach_pending_media"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("entries_lifter_created_idx").on(t.lifterId, t.createdAt)],

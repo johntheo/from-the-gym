@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { lifters } from "@/db/schema";
 import { decrypt, encrypt } from "./crypto";
@@ -24,6 +24,9 @@ export function authorizeUrl(state: string): string {
   return url.toString();
 }
 
+/** A Hevy recusou o token (4xx, menos 429): não adianta tentar de novo; o lifter precisa reconectar. */
+class TokenRejected extends Error {}
+
 async function postToken(params: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch(HEVY_TOKEN_URL, {
     method: "POST",
@@ -34,7 +37,10 @@ async function postToken(params: Record<string, string>): Promise<TokenResponse>
     }),
   });
   // Não inclui o corpo da resposta no erro: pode ecoar tokens ou o secret em logs.
-  if (!res.ok) throw new Error(`Hevy token endpoint: HTTP ${res.status}`);
+  if (!res.ok) {
+    const Err = res.status >= 400 && res.status < 500 && res.status !== 429 ? TokenRejected : Error;
+    throw new Err(`Hevy token endpoint: HTTP ${res.status}`);
+  }
   return res.json();
 }
 
@@ -43,13 +49,14 @@ function tokenColumns(t: TokenResponse) {
     accessToken: encrypt(t.access_token),
     refreshToken: encrypt(t.refresh_token),
     accessTokenExpiresAt: new Date(Date.now() + t.expires_in * 1000),
+    tokenFailedAt: null,
   };
 }
 
 /** Troca o code do callback por tokens e cria (ou reconecta) o lifter. Devolve o id do lifter. */
 export async function connectLifter(code: string): Promise<string> {
   const t = await postToken({ grant_type: "authorization_code", code });
-  const values = { hevyUserId: t.user_id, username: t.username, ...tokenColumns(t) };
+  const values = { hevyUserId: t.user_id, username: t.username, lastSeenAt: new Date(), ...tokenColumns(t) };
   const [row] = await db
     .insert(lifters)
     .values(values)
@@ -64,6 +71,21 @@ export async function connectLifter(code: string): Promise<string> {
  * token novo antes de devolver o access token.
  */
 export async function getAccessToken(lifterId: string): Promise<string> {
+  try {
+    return await refreshIfNeeded(lifterId);
+  } catch (err) {
+    // Fora da transação (que já fez rollback). Guarda só a primeira falha: a retenção apaga 7 dias depois dela.
+    if (err instanceof TokenRejected) {
+      await db
+        .update(lifters)
+        .set({ tokenFailedAt: new Date() })
+        .where(and(eq(lifters.id, lifterId), isNull(lifters.tokenFailedAt)));
+    }
+    throw err;
+  }
+}
+
+async function refreshIfNeeded(lifterId: string): Promise<string> {
   return db.transaction(async (tx) => {
     const [l] = await tx.select().from(lifters).where(eq(lifters.id, lifterId)).for("update");
     if (!l) throw new Error("lifter não encontrado");
@@ -78,6 +100,11 @@ export async function getAccessToken(lifterId: string): Promise<string> {
 /** Disconnect & delete everything: apaga o lifter (e, por cascade, tudo dele). */
 export async function deleteLifter(lifterId: string): Promise<void> {
   await db.delete(lifters).where(eq(lifters.id, lifterId));
+}
+
+/** O lifter abriu o app: adia a exclusão por inatividade (90 dias). */
+export async function markSeen(lifterId: string): Promise<void> {
+  await db.update(lifters).set({ lastSeenAt: new Date() }).where(eq(lifters.id, lifterId));
 }
 
 export async function getLifter(lifterId: string) {

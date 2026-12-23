@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { after } from "next/server";
 import { Suspense } from "react";
-import { getLifter } from "@/lib/hevy-oauth";
+import { getLifter, markSeen } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 
@@ -30,6 +31,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   // Sincroniza depois de responder: logo após conectar baixa o histórico; nas visitas seguintes, só os eventos.
   // shortcut: duas abas abertas ao mesmo tempo fazem o trabalho em dobro (idempotente); trocar por fila se pesar no rate limit.
   after(() => syncLifter(lifter.id).catch((err) => console.error("sync falhou", err)));
+  after(() => markSeen(lifter.id).catch((err) => console.error("markSeen falhou", err)));
   return (
     <>
       <p>Connected as {lifter.username}.</p>
@@ -52,6 +54,9 @@ export default function Home({ searchParams }: { searchParams: Params }) {
       <Suspense>
         <Connection searchParams={searchParams} />
       </Suspense>
+      <footer>
+        <Link href="/privacy">Privacy</Link>
+      </footer>
     </main>
   );
 }

@@ -30,19 +30,56 @@ const LOGO_RATIO = 381.96 / 92; // viewBox of brand/logo-lockup-horizontal-on-da
 export const LAYOUT = {
   "1x1": {
     width: 1080, height: 1080, note: { top: 36, bottom: 930 }, left: 156, right: 150,
-    art: 200, artTop: 72, rulesFrom: 336, sizes: [88, 76, 62], date: 60, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
+    art: 200, artTop: 72, rulesFrom: 336, maxSize: 88, date: 60, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
   },
   "9x16": {
     width: 1080, height: 1920, note: { top: 36, bottom: 1520 }, left: 156, right: 100,
-    art: 300, artTop: 290, rulesFrom: 660, sizes: [104, 92, 80], date: 80, name: 44, tape: 40, tapeTop: 1482, logo: 72, logoTop: 1590,
+    art: 300, artTop: 290, rulesFrom: 660, maxSize: 104, date: 80, name: 44, tape: 40, tapeTop: 1482, logo: 72, logoTop: 1590,
   },
 } as const;
 const BORDER = 36;
 
-/** Handwriting size for the entry: shorter texts get bigger letters. Entries are ≤45 words (src/writer). */
+// Reenie Beanie advance widths, in hundredths of an em, for ASCII 32–126 (read from src/cards/fonts/ReenieBeanie.ttf).
+// Anything else counts as the widest glyph. Satori has no measuring API, so the card estimates the wrap from these.
+const ADVANCE = [
+  41, 23, 23, 64, 37, 63, 33, 18, 24, 29, 34, 32, 18, 26, 14, 31, 36, 29, 37, 37, 40, 35, 30, 39, 42, 40, 20, 20, 47, 39, 46, 39,
+  53, 41, 57, 52, 45, 37, 34, 47, 38, 52, 37, 47, 38, 51, 47, 40, 36, 49, 51, 46, 43, 40, 33, 56, 41, 31, 56, 37, 31, 55, 58, 32,
+  27, 49, 33, 37, 36, 35, 39, 33, 38, 16, 16, 40, 21, 52, 35, 28, 38, 30, 32, 31, 32, 37, 28, 39, 37, 28, 41, 42, 41, 46, 56,
+];
+const WIDEST = 64;
+const SAFETY = 1.05; // rendering and kerning drift
+const wordEm = (word: string) => [...word].reduce((em, ch) => em + (ADVANCE[ch.charCodeAt(0) - 32] ?? WIDEST), 0) / 100;
+
+const lineHeight = (size: number) => Math.round(size * 1.05);
+const gap = (size: number) => Math.round(size * 0.26);
+
+/** Where the handwriting ends (card px) at this size: greedy wrap, like Satori's flex-wrap, with the font's real letter widths. */
+export function textBottom(text: string, size: number, format: CardFormat): number {
+  const L = LAYOUT[format];
+  const width = L.width - L.left - L.right;
+  let lines = 1;
+  let x = 0;
+  splitForCircle(text).forEach(({ word, circled }) => {
+    const w = wordEm(word) * SAFETY * size + (circled ? size * 0.24 : 0);
+    if (w > width) {
+      // break-all: a word longer than the line takes lines of its own
+      lines += (x ? 1 : 0) + Math.ceil(w / width) - 1;
+      x = w % width;
+    } else if (x && x + gap(size) + w > width) {
+      lines++;
+      x = w;
+    } else x += (x ? gap(size) : 0) + w;
+  });
+  const line = lineHeight(size);
+  return L.rulesFrom - Math.round(line * 0.72) + lines * line;
+}
+
+/** Handwriting size for the entry: the biggest that ends above the tape (QA 39), never cut. Short texts get the big letters. */
 export function entryFontSize(text: string, format: CardFormat): number {
-  const [big, mid, small] = LAYOUT[format].sizes;
-  return text.length <= 110 ? big : text.length <= 190 ? mid : small;
+  const { maxSize, tapeTop } = LAYOUT[format];
+  let size = maxSize;
+  while (size > 24 && textBottom(text, size, format) > tapeTop - 12) size -= 2; // 12: the tape's tilt
+  return size;
 }
 
 // shortcut: circles the first number in the text; the entry row doesn't keep keyNumber(), and the
@@ -91,7 +128,7 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
   const L = LAYOUT[format];
   const text = exerciseName(entry.text); // pages written before the writer dropped "(Barbell)"
   const size = entryFontSize(text, format);
-  const line = Math.round(size * 1.05);
+  const line = lineHeight(size);
   const character = CAST.find((c) => c.id === entry.character);
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
   const rules = Array.from({ length: Math.floor((L.note.bottom - L.rulesFrom) / line) + 1 }, (_, i) => L.rulesFrom + i * line);
@@ -127,7 +164,7 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
         <div
           style={{
             position: "absolute", left: L.left, width: textWidth, top: L.rulesFrom - Math.round(line * 0.72),
-            display: "flex", flexWrap: "wrap", columnGap: Math.round(size * 0.26),
+            display: "flex", flexWrap: "wrap", columnGap: gap(size),
             fontFamily: "Reenie Beanie", fontSize: size, lineHeight: `${line}px`,
           }}
         >

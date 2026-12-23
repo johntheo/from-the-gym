@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ENTRY_MAX_WORDS } from "@/writer/writer";
-import { LAYOUT, cardImage, dayOf, entryFontSize, splitForCircle } from "./card";
+import { LAYOUT, cardImage, dayOf, entryFontSize, splitForCircle, textBottom } from "./card";
 
 // The longest entry the writer allows (45 words), with long words.
 const LONGEST = Array.from({ length: ENTRY_MAX_WORDS }, (_, i) => (i === 0 ? "234" : "everything")).join(" ");
+// QA 39: a real 45-word entry of ~360 characters.
+const LONG_REAL =
+  "234 sets of everything you could possibly imagine, logged across fourteen relentless months, and somehow not a single one of them was for me, the forgotten muscle holding up every heavy barbell, every awkward dumbbell, every questionable machine you ever touched, while you kept telling everybody in the locker room that consistency was your favourite thing.";
+// Worst glyphs: capital W is the widest letter.
+const CAPS = ["REMINDER:", ...Array.from({ length: ENTRY_MAX_WORDS - 1 }, () => "WWWWWWW")].join(" ");
 const pngSize = (b: Buffer) => [b.readUInt32BE(16), b.readUInt32BE(20)];
 
 describe("date on the card and the page", () => {
@@ -18,9 +23,22 @@ describe("date on the card and the page", () => {
   });
 });
 
+describe("handwriting size (QA 39)", () => {
+  it.each(["1x1", "9x16"] as const)("%s: the longest allowed entry stays on the paper, above the tape", (format) => {
+    for (const text of [LONGEST, LONG_REAL, CAPS]) expect(textBottom(text, entryFontSize(text, format), format)).toBeLessThanOrEqual(LAYOUT[format].tapeTop);
+  });
+
+  it("short entries keep the big letters; longer ones only get smaller", () => {
+    expect(entryFontSize("66 days. You walked out. They never do.", "1x1")).toBe(LAYOUT["1x1"].maxSize);
+    expect(entryFontSize("66 days. You walked out. They never do.", "9x16")).toBe(LAYOUT["9x16"].maxSize);
+    expect(entryFontSize(LONG_REAL, "1x1")).toBeLessThan(LAYOUT["1x1"].maxSize);
+    expect(entryFontSize(LONGEST, "1x1")).toBeLessThanOrEqual(entryFontSize(LONG_REAL, "1x1"));
+  });
+});
+
 describe("card 1:1", () => {
-  it("stays legible shrunk to 800x800: handwriting ≥ 44px even for the longest entry", () => {
-    expect(entryFontSize(LONGEST, "1x1") * (800 / 1080)).toBeGreaterThanOrEqual(44);
+  it("stays legible shrunk to 800x800: handwriting ≥ 36px even for a 360-character entry", () => {
+    expect(entryFontSize(LONG_REAL, "1x1") * (800 / 1080)).toBeGreaterThanOrEqual(36);
   });
 
   it("keeps the text out of Instagram's 3:4 grid crop (135px each side)", () => {

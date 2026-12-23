@@ -1,6 +1,6 @@
-# Gym Roast
+# From the Gym
 
-App web de humor, "for Hevy". Os equipamentos da academia escrevem um diário sobre o lifter, sempre citando números reais do histórico Hevy dele.
+App web de humor, "a diary for Hevy lifters". Os equipamentos da academia escrevem um diário sobre o lifter, sempre citando números reais do histórico Hevy dele.
 
 ## Language
 

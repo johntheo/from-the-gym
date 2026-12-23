@@ -17,6 +17,10 @@ export default function Example() {
       <p className="subtitle">8 workouts in January. Then the gym started talking.</p>
       <p className="tape stamp">Example, not real data</p>
       <Logbook entries={exampleLogbook()} workoutCount={januaryGhost.workouts.length} />
+      <h2>Want yours?</h2>
+      <p>
+        <a className="tape" href="/oauth/connect">Connect Hevy</a>
+      </p>
       <footer>
         <Link href="/">Back</Link>
         <Link href="/privacy">Privacy</Link>

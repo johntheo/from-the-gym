@@ -2,12 +2,11 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { after } from "next/server";
 import { Suspense } from "react";
-import { CAST } from "@/cast/art";
 import { getLifter, markSeen } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { ensureLogbook, recados } from "@/logbook/logbook";
-import { Logbook } from "./logbook-view";
+import { LockerNote, Logbook, nameOf } from "./logbook-view";
 
 const ERRORS: Record<string, string> = {
   denied: "You didn't connect Hevy. Nothing was saved.",
@@ -17,7 +16,19 @@ const ERRORS: Record<string, string> = {
 
 type Params = Promise<{ error?: string; erased?: string }>;
 
-const nameOf = (id: string) => CAST.find((c) => c.id === id)?.name ?? id;
+const RECADOS_SHOWN = 5;
+
+type Recado = { id: string; character: string; text: string };
+const recadoList = (rs: Recado[]) => (
+  <ul className="recados">
+    {rs.map((r) => (
+      <li key={r.id}>
+        <span className="text">{r.text}</span>
+        <span className="who">{nameOf(r.character)}</span>
+      </li>
+    ))}
+  </ul>
+);
 
 async function Connection({ searchParams }: { searchParams: Params }) {
   const lifterId = verifySession((await cookies()).get(SESSION_COOKIE)?.value);
@@ -28,7 +39,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
   if (!lifter) {
     return (
       <>
-        {error && <p role="alert">{error}</p>}
+        {error && <LockerNote alert role="ex" text={error} />}
         <p>
           <a className="tape" href="/oauth/connect">Connect Hevy</a>
         </p>
@@ -57,28 +68,37 @@ async function Connection({ searchParams }: { searchParams: Params }) {
         </p>
       )}
 
-      <h2>Recados</h2>
+      <h2>Notes left for you</h2>
       {inbox.length ? (
-        <ul className="recados">
-          {inbox.map((r) => (
-            <li key={r.id}>
-              {r.text} <span className="who">— {nameOf(r.character)}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          {recadoList(inbox.slice(0, RECADOS_SHOWN))}
+          {inbox.length > RECADOS_SHOWN && (
+            <details>
+              <summary>Older notes ({inbox.length - RECADOS_SHOWN})</summary>
+              {recadoList(inbox.slice(RECADOS_SHOWN))}
+            </details>
+          )}
+        </>
       ) : (
-        <p className="empty">No recados yet. When your gym misses you, it&rsquo;ll leave one here.</p>
+        <p className="muted">No notes yet. When your gym misses you, it&rsquo;ll leave one here.</p>
       )}
 
-      <div className="account">
-        <span>Connected as {lifter.username}.</span>
-        <form action="/erase" method="post">
-          <button type="submit">Erase my data</button>
-        </form>
-        <form action="/oauth/disconnect" method="post">
-          <button type="submit">Disconnect &amp; delete everything</button>
-        </form>
-      </div>
+      <h2>Your data</h2>
+      <p className="account">Connected to Hevy as {lifter.username}.</p>
+      <ul className="data">
+        <li>
+          <form action="/erase" method="post">
+            <button type="submit">Erase my data</button>
+          </form>
+          <p className="muted">Deletes your workouts and diary here. Hevy stays connected; only new workouts come back.</p>
+        </li>
+        <li>
+          <form action="/oauth/disconnect" method="post">
+            <button type="submit">Disconnect &amp; delete everything</button>
+          </form>
+          <p className="muted">Deletes everything we keep and disconnects Hevy.</p>
+        </li>
+      </ul>
     </>
   );
 }
@@ -88,7 +108,7 @@ export default function Home({ searchParams }: { searchParams: Params }) {
     <main>
       <h1>From the Gym</h1>
       <p className="subtitle">Your gym keeps a diary about you.</p>
-      <Suspense fallback={<p className="hand">Your gym is reading your logbook…</p>}>
+      <Suspense fallback={<LockerNote role="noir" text="Your gym is reading your logbook. Every set. Every skipped Monday." />}>
         <Connection searchParams={searchParams} />
       </Suspense>
       <footer>

@@ -1,19 +1,32 @@
-/* Caderno do armário (docs/SPEC.md#visual): ruled paper with a red margin, handwriting, masking tape,
-   and the Logbook's bilhetes pinned on dark green. */
+/* Caderno do armário. Tokens copied from docs/brand/ui-identity.md (#58); use only these. */
 :root {
-  --paper: #f4efe3;
-  --slip: #fffdf6;
-  --ink: #1d2a4a;
-  --rule: #a9bedc;
-  --margin: #e3a0a0;
-  --red: #c8321e;
-  --board: #33402e;
-  --board-ink: #efe6c4;
-  --tape: #e9dcae;
-  --tape-ink: #3a3424;
-  --hand: var(--font-hand), "Comic Sans MS", cursive;
-  --type: var(--font-type), "Courier New", monospace;
+  /* cor */
+  --ink: #1D2A4A;        /* texto, traço do elenco */
+  --paper: #F6F0E1;      /* bilhete, fundo de página */
+  --locker: #2E4A3B;     /* fundo do Logbook e dos cards */
+  --red: #C8321E;        /* número circulado, margem. Nunca texto sobre --locker */
+  --rule: #D8CDB4;       /* pauta. Só decoração */
+  --ink-muted: #4A5468;  /* texto secundário sobre papel, 6,69:1 */
+
+  /* tipo */
+  --font-hand: "Reenie Beanie", cursive;          /* personagens. Nunca abaixo de 28px */
+  --font-type: "Special Elite", ui-monospace, monospace; /* UI, rótulos, botões */
+  --text-xs: 14px;  --text-sm: 16px;  --text-md: 20px;
+  --hand-md: 32px;  --hand-lg: 44px;  --hand-xl: 64px;
+  --leading-ruled: 1.375; /* 32px de mão = 44px de pauta */
+
+  /* espaço: base 4 */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-12: 48px;
+
+  /* forma */
+  --radius: 2px;          /* papel tem canto quase reto. Um valor só */
+  --radius-icon: 22.5%;   /* só o ícone do app */
+  --tilt: -1.5deg;        /* bilhete torto; alterne ±, máximo 3deg */
+  --shadow-note: 0 1px 0 rgb(0 0 0 / .15), 0 6px 14px -6px rgb(0 0 0 / .45); /* papel sobre o verde. A única sombra */
+  --tap: 44px;
 }
+/* next/font sets --font-hand and --font-type on <html> (layout.tsx); the :root values above are the fallback. */
 
 * { box-sizing: border-box; }
 
@@ -21,85 +34,128 @@ body {
   margin: 0;
   min-height: 100vh;
   color: var(--ink);
-  font: 16px/1.5 var(--type);
   background-color: var(--paper);
-  background-image: repeating-linear-gradient(transparent 0 29px, var(--rule) 29px 30px);
-  background-position: 0 12px;
+  background-image: repeating-linear-gradient(transparent 0 calc(var(--hand-lg) - 1px), var(--rule) calc(var(--hand-lg) - 1px) var(--hand-lg));
+  font: var(--text-sm)/1.5 var(--font-type);
 }
 
-/* The red margin line of the notebook. */
-body::before {
+/* Left-aligned on the notebook's margin; the red margin line travels with the content. */
+main {
+  position: relative;
+  max-width: 600px;
+  min-height: 100vh;
+  margin-left: clamp(0px, 10vw, 160px);
+  padding: var(--space-8) var(--space-4) var(--space-12) var(--space-8);
+}
+main::before {
   content: "";
-  position: fixed;
-  inset: 0 auto 0 28px;
+  position: absolute;
+  inset: 0 auto 0 var(--space-4);
   width: 2px;
-  background: var(--margin);
-  pointer-events: none;
+  background: var(--red);
 }
 
-main { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px 44px; }
-
-h1, h2, .hand { font-family: var(--hand); font-weight: 400; line-height: 1; }
-.hand { font-size: 28px; }
-h1 { font-size: 56px; margin: 0; }
-h2 { font-size: 36px; margin: 32px 0 8px; }
-.subtitle { margin: 4px 0 24px; }
+h1, h2 { font-family: var(--font-hand); font-weight: 400; line-height: 1; }
+h1 { font-size: var(--hand-xl); margin: 0; }
+h2 { font-size: var(--hand-lg); margin: var(--space-12) 0 var(--space-2); }
+.subtitle { margin: var(--space-1) 0 var(--space-6); }
 
 a { color: var(--ink); }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+a, button, summary { min-height: var(--tap); display: inline-flex; align-items: center; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 
 /* Masking tape: the main action and the "example" stamp. */
 .tape {
-  display: inline-block;
-  background: var(--tape);
-  color: var(--tape-ink);
-  padding: 10px 20px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  background: var(--rule);
+  color: var(--ink);
+  padding: var(--space-2) var(--space-6);
   transform: rotate(-2deg);
-  font: 16px var(--type);
+  font: var(--text-sm) var(--font-type);
   text-decoration: none;
-  border: 0;
-  box-shadow: 0 1px 3px #0002;
+  border-radius: var(--radius);
 }
-a.tape:hover, button.tape:hover { transform: rotate(-1deg); }
+a.tape:hover { transform: rotate(-1deg); }
 
 .board {
-  background: var(--board);
-  color: var(--board-ink);
-  padding: 24px 16px 16px;
-  margin: 0 -8px;
-  box-shadow: 0 4px 12px #0004;
+  background: var(--locker);
+  color: var(--paper);
+  padding: var(--space-6) var(--space-4) var(--space-4);
+  margin: 0 calc(-1 * var(--space-2)) var(--space-4);
+  border-radius: var(--radius);
 }
-.board > .hand { font-size: 34px; margin: 0 0 16px; }
-.board .after { font: 14px var(--type); margin: 8px 4px 0; opacity: 0.85; }
+.board h2 { color: var(--paper); margin: 0 0 var(--space-4); }
+.board .after { font: var(--text-sm) var(--font-type); margin: var(--space-2) var(--space-1) 0; }
 
+/* Bilhetes: papers pinned to a door, each a different width and tilt. */
 .slips { list-style: none; margin: 0; padding: 0; }
 .slip {
-  background: var(--slip);
+  display: flow-root;
+  width: 100%;
+  background: var(--paper);
   color: var(--ink);
-  margin: 0 0 14px;
-  padding: 12px 14px 12px 76px;
-  min-height: 84px;
-  position: relative;
-  box-shadow: 0 2px 5px #0003;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-note);
+  transform: rotate(var(--tilt));
 }
-.slip:nth-child(odd) { transform: rotate(-1.2deg); }
-.slip:nth-child(even) { transform: rotate(1deg); }
-.slip svg { position: absolute; left: 8px; top: 12px; width: 60px; height: 60px; }
-.slip .who { font: 13px var(--type); opacity: 0.75; margin: 0 0 4px; }
-.slip .text { font: 25px/1.05 var(--hand); margin: 0; }
+.slip:nth-child(3n + 2) { --tilt: 2deg; width: 94%; margin-left: 6%; }
+.slip:nth-child(3n + 3) { --tilt: -0.8deg; width: 97%; }
+.slip > [aria-hidden] { float: left; width: 64px; height: 64px; margin: 0 var(--space-3) var(--space-1) 0; }
+.slip svg { width: 100%; height: 100%; }
+.slip .who {
+  font: var(--text-xs) var(--font-type);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  margin: 0 0 var(--space-1);
+}
+.slip .text {
+  font: var(--hand-md) / var(--leading-ruled) var(--font-hand);
+  margin: 0;
+  overflow-wrap: anywhere;
+  /* Ruled lines under each line of handwriting. */
+  background-image: repeating-linear-gradient(transparent 0 calc(1lh - 1px), var(--rule) calc(1lh - 1px) 1lh);
+}
+/* The number, circled in red pen. */
+.circ { position: relative; white-space: nowrap; }
+.circ::after {
+  content: "";
+  position: absolute;
+  inset: 2px -6px 0;
+  border: 2.5px solid var(--red);
+  border-radius: 50% 44% 55% 48%;
+  transform: rotate(-3deg);
+}
 
-.stamp { margin: 0 0 16px; }
+.stamp { margin: 0 0 var(--space-4); }
 
 .recados { list-style: none; padding: 0; margin: 0; }
-.recados li { font: 24px/30px var(--hand); }
-.recados .who { font: 13px var(--type); opacity: 0.75; }
-.empty { opacity: 0.75; }
+.recados li { margin: 0 0 var(--space-4); overflow-wrap: anywhere; }
+.recados .text { display: block; font: var(--hand-md) / var(--leading-ruled) var(--font-hand); }
+.recados .who, .muted { font-size: var(--text-xs); color: var(--ink-muted); }
+.recados .who { text-transform: uppercase; letter-spacing: 0.08em; }
+details summary { cursor: pointer; }
 
-.account { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
-.account button { font: 13px var(--type); color: var(--ink); background: none; border: 1px solid var(--ink); padding: 6px 10px; cursor: pointer; }
+.data { list-style: none; padding: 0; margin: 0; }
+.data li { margin: 0 0 var(--space-4); }
+.data p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+.data button {
+  font: var(--text-sm) var(--font-type);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 0 var(--space-4);
+  cursor: pointer;
+}
+.account { overflow-wrap: anywhere; }
 
-footer { margin-top: 40px; font-size: 13px; display: flex; gap: 16px; flex-wrap: wrap; }
+footer { margin-top: var(--space-12); font-size: var(--text-xs); display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: center; }
 
 @media (prefers-reduced-motion: reduce) {
-  a.tape:hover, button.tape:hover { transform: rotate(-2deg); }
+  a.tape:hover { transform: rotate(-2deg); }
 }

@@ -32,6 +32,31 @@ describe("validação", () => {
     expect(checkText("Locker 41 here. You left me for 192 days.", "192", "entry", fact)).toMatch(/not in the fact \(41\)/);
   });
 
+  it("não inventa dia, mês nem número por extenso que não estejam no fato", () => {
+    const fact = { days: 192, from: "2026-06-01T07:00:00Z" };
+    expect(checkText("Tuesday. You left me for 192 days.", "192", "entry", fact)).toMatch(/days or months.*Tuesday/);
+    expect(checkText("192 days since March. You never called.", "192", "entry", fact)).toMatch(/March/);
+    expect(checkText("Since June, 192 days. You may come back.", "192", "entry", fact)).toBeNull();
+    expect(checkText("192 days. Three times you almost came back.", "192", "entry", fact)).toMatch(/spells out.*Three/);
+    expect(checkText("192 days. No one asked you why.", "192", "entry", fact)).toBeNull();
+    const weekdays = { top: { day: "Monday", count: 9 }, zero: ["Saturday"] };
+    expect(checkText("9 Mondays. Saturday says hi to you.", "9", "entry", weekdays)).toBeNull();
+    expect(checkText("9 Mondays and nine excuses from you.", "9", "entry", weekdays)).toBeNull();
+    expect(checkText("9 Mondays. Friday misses you.", "9", "entry", weekdays)).toMatch(/Friday/);
+    expect(checkText("192 days. You left in the rain.", "192", "entry", fact)).toMatch(/weather \(rain\)/);
+    expect(checkText("9 Morning Pushes, all you.", "9", "entry", { title: "Morning Push", count: 9 })).toBeNull();
+    expect(checkText("192 days. Tonight you came back.", "192", "entry", fact)).toMatch(/Tonight/);
+  });
+
+  it("regenera quando a LLM inventa o dia ou o clima", async () => {
+    const facts = extractFacts(benchBro);
+    const c = castFacts(facts, benchBro.templates).find((x) => x.type === "crutch")!;
+    const llm = vi.fn<Llm>().mockResolvedValueOnce(`Tuesday. ${keyNumber(c, facts)} times you came in from the rain.`).mockImplementation(simulatedLlm);
+    expect(await write(c, facts, "entry", llm)).toMatchObject({ source: "llm" });
+    expect(llm.mock.calls[1][0].user).toMatch(/rejected because it names days or months that are not in the fact \(Tuesday\)/);
+    expect(llm.mock.calls[0][0].system).toMatch(/no day of the week.*weather.*place, other people/);
+  });
+
   it("no máximo 45 palavras na entrada e ~110 caracteres no recado", () => {
     expect(checkText(`You did 9. ${"word ".repeat(43)}`, "9", "entry")).toMatch(/45/);
     expect(checkText(`You did 9. ${"x".repeat(NOTE_MAX_CHARS)}`, "9", "note")).toMatch(/characters/);

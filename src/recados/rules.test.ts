@@ -94,3 +94,17 @@ describe("limites: 1 por dia, 3 por semana, nunca das 22h às 8h", () => {
     expect(canSend(daysBefore(afternoon, 1, 2, 7), afternoon, SP)).toBe(true);
   });
 });
+
+describe("crons do vercel.json: todo fuso cai em horário permitido", async () => {
+  const { crons } = (await import("../../vercel.json")).default;
+  const hours = crons.filter((c) => c.path === "/cron/recados").map((c) => Number(c.schedule.split(" ")[1]));
+  const zones = ["Asia/Kolkata", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland", "Pacific/Honolulu", SP, "Europe/London", "America/Los_Angeles"];
+
+  // Todo dia de 2027 (pega os dois lados do horário de verão): ao menos um cron fora do silêncio.
+  it.each(zones)("%s", (zone) => {
+    for (let day = 0; day < 365; day++) {
+      const ok = hours.some((h) => canSend([], new Date(Date.UTC(2027, 0, 1 + day, h)), zone));
+      expect(ok, `${zone} dia ${day}`).toBe(true);
+    }
+  });
+});

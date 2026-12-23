@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import * as webpush from "web-push";
 import { CAST } from "@/cast/art";
 import { castFacts, type Casting } from "@/cast/casting";
@@ -37,12 +37,15 @@ export function checkSubscription(sub: unknown, timeZone: unknown): string | nul
   return null;
 }
 
-export async function saveSubscription(lifterId: string, sub: Subscription, timeZone: string) {
-  const row = { lifterId, p256dh: sub.keys.p256dh, auth: sub.keys.auth, timeZone };
-  await db
+/** False when the endpoint is already another lifter's: it keeps its owner. */
+export async function saveSubscription(lifterId: string, sub: Subscription, timeZone: string): Promise<boolean> {
+  const row = { lifterId, p256dh: sub.keys.p256dh, auth: sub.keys.auth, timeZone, failures: 0 };
+  const saved = await db
     .insert(pushSubscriptions)
     .values({ endpoint: sub.endpoint, ...row })
-    .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: row });
+    .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: row, setWhere: eq(pushSubscriptions.lifterId, lifterId) })
+    .returning({ endpoint: pushSubscriptions.endpoint });
+  return saved.length > 0;
 }
 
 /** "Stop the texts": forgets this browser's subscription, only if it is the lifter's own. */
@@ -63,6 +66,8 @@ export const webPush: Push = async (sub, payload) => {
   }
 };
 
+const MAX_PUSH_FAILURES = 3;
+
 // Which facts fit each reason (in order of preference); the least recently used of them speaks. None fits: the whole cast.
 const PREFER: Record<Trigger | "demo", Casting["type"][]> = {
   vanished: ["longestGap", "abandoned", "crutch"],
@@ -72,13 +77,13 @@ const PREFER: Record<Trigger | "demo", Casting["type"][]> = {
 
 /**
  * Writes one recado from the lifter's own facts, saves it in the caixa de recados and pushes it to every browser
- * they subscribed. Null when the history has no fact yet.
+ * they subscribed. `pushed` counts the browsers the push service accepted. Null when the history has no fact yet.
  */
 export async function sendRecado(
   lifterId: string,
   reason: Trigger | "demo",
   { timeZone, llm = openRouterLlm(), push = webPush }: { timeZone?: string; llm?: Llm | null; push?: Push } = {},
-): Promise<Written | null> {
+): Promise<(Written & { pushed: number }) | null> {
   const [ws, ts, past, subs] = await Promise.all([
     db.select({ data: workouts.data }).from(workouts).where(eq(workouts.lifterId, lifterId)),
     db.select({ data: exerciseTemplates.data }).from(exerciseTemplates).where(eq(exerciseTemplates.lifterId, lifterId)),
@@ -97,26 +102,42 @@ export async function sendRecado(
   await saveWritings(lifterId, [recado]);
   // The tap opens the caixa de recados (id="notes" on page.tsx).
   const payload = { title: CAST.find((c) => c.id === casting.character)!.name, body: recado.text, url: "/#notes" };
-  await Promise.all(
+  const statuses = await Promise.all(
     subs.map(async (s) => {
       const status = await push({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload).catch((err) => {
         console.error("push falhou", err);
-        return 0;
+        return -1;
       });
-      // 404/410: the browser dropped the subscription; forget it.
-      if (status === 404 || status === 410) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, s.endpoint));
+      const where = eq(pushSubscriptions.endpoint, s.endpoint);
+      if (status >= 200 && status < 300) {
+        if (s.failures) await db.update(pushSubscriptions).set({ failures: 0 }).where(where);
+      } else if (status === 0) {
+        // No VAPID keys here: not the subscription's fault.
+      } else if (status === 404 || status === 410 || s.failures + 1 >= MAX_PUSH_FAILURES) {
+        // 404/410: the browser dropped the subscription. Other refusals (bad keys, VAPID changed) get a few tries first.
+        await db.delete(pushSubscriptions).where(where);
+      } else {
+        await db.update(pushSubscriptions).set({ failures: sql`${pushSubscriptions.failures} + 1` }).where(where);
+      }
+      return status;
     }),
   );
-  return recado;
+  return { ...recado, pushed: statuses.filter((st) => st >= 200 && st < 300).length };
 }
 
 /**
- * Daily job: every lifter who let the gym text them gets at most one recado, if a trigger fires and the limits allow.
+ * Runs 3 times a day (vercel.json) so every zone has a run outside its quiet hours; canSend keeps it to 1 a day.
+ * Every lifter who let the gym text them gets at most one recado, if a trigger fires and the limits allow.
+ * `lifterIds` limits the run to those lifters (tests).
  * The zone is the most recent browser's.
  * shortcut: one lifter at a time, each with its own LLM call; batch it if the cron gets close to the function timeout.
  */
-export async function runRecados(now = new Date(), opts: { llm?: Llm | null; push?: Push } = {}) {
-  const subs = await db.select({ lifterId: pushSubscriptions.lifterId, timeZone: pushSubscriptions.timeZone }).from(pushSubscriptions).orderBy(desc(pushSubscriptions.createdAt));
+export async function runRecados(now = new Date(), { lifterIds, ...opts }: { llm?: Llm | null; push?: Push; lifterIds?: string[] } = {}) {
+  const subs = await db
+    .select({ lifterId: pushSubscriptions.lifterId, timeZone: pushSubscriptions.timeZone })
+    .from(pushSubscriptions)
+    .where(lifterIds && inArray(pushSubscriptions.lifterId, lifterIds))
+    .orderBy(desc(pushSubscriptions.createdAt));
   const zones = new Map<string, string>();
   for (const s of subs) if (!zones.has(s.lifterId)) zones.set(s.lifterId, s.timeZone);
 

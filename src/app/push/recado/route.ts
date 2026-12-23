@@ -23,5 +23,5 @@ export async function POST(request: NextRequest) {
   if (last && Date.now() - last.at.getTime() < COOLDOWN_MS) return NextResponse.json({ error: "too soon" }, { status: 429 });
   const recado = await sendRecado(lifterId, "demo");
   if (!recado) return NextResponse.json({ error: "no facts yet" }, { status: 409 });
-  return NextResponse.json({ text: recado.text });
+  return NextResponse.json({ text: recado.text, pushed: recado.pushed });
 }

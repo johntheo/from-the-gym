@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   const { lifterId, body } = r;
   const problem = checkSubscription(body?.subscription, body?.timeZone);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
-  await saveSubscription(lifterId, body.subscription as Subscription, body.timeZone);
+  if (!(await saveSubscription(lifterId, body.subscription as Subscription, body.timeZone))) return NextResponse.json({ error: "endpoint taken" }, { status: 409 });
   return NextResponse.json({ ok: true });
 }
 

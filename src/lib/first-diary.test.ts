@@ -6,6 +6,8 @@ import { entries, exerciseTemplates, lifters, webhookDeliveries, workouts } from
 import { benchBro } from "@/facts/personas/bench-bro";
 import { dayKey } from "./days";
 import { claimDelivery } from "./deliveries";
+import { deleteLifter } from "./hevy-oauth";
+import { saveWritings, write } from "@/writer/writer";
 import { claimFirstDiary, FIRST_DIARY_MS, firstDiaryPlan, writeFirstDiary } from "./first-diary";
 
 const DAY = 86_400_000;
@@ -94,5 +96,51 @@ describe("primeiro diário", () => {
     await writeFirstDiary(id, "UTC", null);
     expect(await notesOf(id)).toHaveLength(0);
     expect((await db.select().from(lifters).where(eq(lifters.id, id)))[0].diaryReadyAt).not.toBeNull();
+  });
+
+  it("QA 52: Disconnect e Connect de novo com a mesma conta Hevy escreve o diário inteiro outra vez (3 dias + hoje)", async () => {
+    const first = await lifter([1, 2, 3]);
+    await writeFirstDiary(first.id, "UTC", null);
+    expect(await notesOf(first.id)).toHaveLength(4);
+    const [{ hevyUserId }] = await db.select({ hevyUserId: lifters.hevyUserId }).from(lifters).where(eq(lifters.id, first.id));
+    const ws = await db.select().from(workouts).where(eq(workouts.lifterId, first.id));
+    const ts = await db.select().from(exerciseTemplates).where(eq(exerciseTemplates.lifterId, first.id));
+    await deleteLifter(first.id);
+
+    // The same Hevy account connects again: a new lifter row, the same workout ids from Hevy.
+    const [{ id }] = await db.insert(lifters).values({ hevyUserId, username: "f", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() }).returning({ id: lifters.id });
+    await db.insert(workouts).values(ws.map((w) => ({ ...w, lifterId: id })));
+    await db.insert(exerciseTemplates).values(ts.map((t) => ({ ...t, lifterId: id })));
+    await writeFirstDiary(id, "UTC", null);
+    const notes = await notesOf(id);
+    expect(notes).toHaveLength(4);
+    expect(notes.filter((n) => n.workoutId).map((n) => n.workoutId).sort()).toEqual(first.workoutIds.sort());
+    // A late resend from Hevy for one of them is still a no-op.
+    expect(await claimDelivery(id, first.workoutIds[0])).toBe(false);
+  });
+
+  it("QA 54: um Try again enquanto a primeira geração ainda escreve não deixa dois recados hoje", async () => {
+    const { id } = await lifter([1]);
+    await Promise.all([writeFirstDiary(id, "UTC", null), writeFirstDiary(id, "UTC", null)]);
+    const notes = await notesOf(id);
+    expect(notes.filter((n) => n.kind === "note")).toHaveLength(1);
+    expect(notes).toHaveLength(2);
+  });
+
+  it("QA 53: um dia tem no máximo 3 notas de qualquer tipo, e uma página por treino, mesmo em corrida", async () => {
+    const { id, workoutIds } = await lifter([1]);
+    const plan = await firstDiaryPlan(id, "UTC");
+    const note = await write(plan.castings[0], plan.facts, "note", null);
+    const page = await write(plan.castings[0], plan.facts, "entry", null);
+    const day = "2026-12-21";
+    // Two recados in the morning, then two workouts race for the day: only one gets in.
+    await saveWritings(id, [note], { day });
+    await saveWritings(id, [note], { day });
+    const results = await Promise.all([saveWritings(id, [page], { day, workoutId: "w-a" }), saveWritings(id, [page], { day, workoutId: "w-b" })]);
+    expect(results.filter((r) => r.length)).toHaveLength(1);
+    expect((await notesOf(id)).filter((n) => n.day === day)).toHaveLength(3);
+    // The same workout twice at once (webhook resend and the first diary): one page.
+    const twice = await Promise.all([saveWritings(id, [page], { day: "2026-12-20", workoutId: workoutIds[0] }), saveWritings(id, [page], { day: "2026-12-20", workoutId: workoutIds[0] })]);
+    expect(twice.filter((r) => r.length)).toHaveLength(1);
   });
 });

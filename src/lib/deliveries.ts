@@ -1,6 +1,6 @@
-import { and, eq, gt, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { webhookDeliveries, workouts } from "@/db/schema";
+import { entries, webhookDeliveries, workouts } from "@/db/schema";
 import { writeDiaryPage } from "./diary";
 
 // Every try counts: the first, Hevy's 3 resends (1, 5 and 15 min) and then the daily cron, so 2 days of cron.
@@ -73,6 +73,24 @@ export async function claimDelivery(lifterId: string, workoutId: string): Promis
 }
 
 /**
+ * Done deliveries of these workouts that left no page for this lifter: a past connection's (the row outlives a
+ * Disconnect or retention for 30 days, without its lifter). The first diary of a reconnect writes them again (QA 52).
+ * Running or failed ones keep their lifter and stay; a page that does exist keeps its row, and saveWritings never
+ * saves a second page for a workout, so a late resend from Hevy can't double it either.
+ */
+export async function forgetPastDeliveries(lifterId: string, workoutIds: string[]): Promise<void> {
+  if (!workoutIds.length) return;
+  await db
+    .delete(webhookDeliveries)
+    .where(
+      and(
+        inArray(webhookDeliveries.workoutId, workoutIds),
+        isNull(webhookDeliveries.lifterId),
+        notExists(db.select({ id: entries.id }).from(entries).where(and(eq(entries.lifterId, lifterId), eq(entries.workoutId, webhookDeliveries.workoutId)))),
+      ),
+    );
+}
+
 /** Writes the claimed page. A failure is kept (failedAt) for the next try; success forgets the lifter. */
 export async function deliver(lifterId: string, workoutId: string, opts?: Parameters<typeof writeDiaryPage>[2]): Promise<boolean> {
   const where = eq(webhookDeliveries.workoutId, workoutId);

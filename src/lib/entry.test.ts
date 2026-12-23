@@ -3,7 +3,7 @@ import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { entries, lifters, pushSubscriptions } from "@/db/schema";
-import { lifterEntry, lifterZone } from "./entry";
+import { adoptZone, lifterEntry, lifterZone } from "./entry";
 import { signSession } from "./session";
 
 const newLifter = async () =>
@@ -49,5 +49,30 @@ describe("lifterEntry", () => {
   it("a recado (kind note) has a card too: found, with its kind", async () => {
     const [note] = await db.insert(entries).values({ ...row, lifterId: plain, kind: "note" }).returning();
     expect(await lifterEntry(signSession(plain), note.id)).toMatchObject({ id: note.id, kind: "note" });
+  });
+});
+
+describe("adoptZone", () => {
+  it("a conta migrada sem push sai do UTC: a 1ª visita com o cookie grava o fuso e põe as notas nos dias dele; depois não mexe mais", async () => {
+    const id = await newLifter();
+    // 19h in LA on Dec 19 is 03h UTC on Dec 20: the migration put it on the 20th.
+    const [{ id: note }] = await db.insert(entries).values({ ...row, lifterId: id, kind: "note", createdAt: new Date("2026-12-20T03:00:00Z"), day: "2026-12-20" }).returning({ id: entries.id });
+    await adoptZone(id, "America/Los_Angeles");
+    expect((await db.select().from(entries).where(eq(entries.id, note)))[0].day).toBe("2026-12-19");
+    expect((await db.select().from(lifters).where(eq(lifters.id, id)))[0].timeZone).toBe("America/Los_Angeles");
+
+    // A zone is saved now: another browser's zone changes nothing here (markSeen keeps it fresh instead).
+    await adoptZone(id, "Asia/Tokyo");
+    expect((await db.select().from(entries).where(eq(entries.id, note)))[0].day).toBe("2026-12-19");
+    expect((await db.select().from(lifters).where(eq(lifters.id, id)))[0].timeZone).toBe("America/Los_Angeles");
+  });
+
+  it("com push, o fuso do push manda: nada muda", async () => {
+    const id = await newLifter();
+    await db.insert(pushSubscriptions).values({ endpoint: `https://push.test/${randomBytes(4).toString("hex")}`, lifterId: id, p256dh: "k", auth: "a", timeZone: "UTC" });
+    const [{ id: note }] = await db.insert(entries).values({ ...row, lifterId: id, kind: "note", createdAt: new Date("2026-12-20T03:00:00Z"), day: "2026-12-20" }).returning({ id: entries.id });
+    await adoptZone(id, "America/Los_Angeles");
+    expect((await db.select().from(entries).where(eq(entries.id, note)))[0].day).toBe("2026-12-20");
+    expect((await db.select().from(lifters).where(eq(lifters.id, id)))[0].timeZone).toBeNull();
   });
 });

@@ -35,7 +35,7 @@ describe("diário de exemplo", () => {
 });
 
 describe("diário por dia", () => {
-  it("os dias mais novos com nota, máx. 3 por dia com o treino primeiro, título do treino; `more` quando há mais antigo", async () => {
+  it("os dias mais novos com nota, todas as notas do dia com o treino primeiro, título do treino; `more` quando há mais antigo", async () => {
     const [{ id }] = await db
       .insert(lifters)
       .values({ hevyUserId: `feedtest-${Date.now()}`, username: "f", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date() })
@@ -54,7 +54,7 @@ describe("diário por dia", () => {
     ]);
     const feed = await diaryFeed(id, 2);
     expect(feed.days.map((d) => d.day)).toEqual(["2026-12-23", "2026-11-24"]);
-    expect(feed.days[0].notes.map((n) => n.kind)).toEqual(["entry", "note", "note"]);
+    expect(feed.days[0].notes.map((n) => n.kind)).toEqual(["entry", "note", "note", "note"]);
     expect(feed.days[0].notes[0]).toMatchObject({ title: "Chest Day", readAt: null });
     expect(feed.more).toBe(true);
     expect((await diaryFeed(id, FEED_DAYS)).more).toBe(false);

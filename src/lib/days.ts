@@ -27,7 +27,11 @@ export const writingAbout = (day: string, now: Date, timeZone: string) =>
 
 type Dated = { day: string; kind: "entry" | "note"; createdAt: Date };
 
-/** Notes grouped by day, newest day first; in a day the workout notes come first, then recados, by time; at most MAX_PER_DAY. */
+/**
+ * Notes grouped by day, newest day first; in a day the workout notes come first, then recados, by time. All of them:
+ * saving caps a day at MAX_PER_DAY, but days from before the cap counted every kind can have more, and a hidden note
+ * would be out of reach of the bell and of its push link (QA 53).
+ */
 export function byDay<T extends Dated>(rows: T[]): { day: string; notes: T[] }[] {
   const days = new Map<string, T[]>();
   for (const r of rows) days.set(r.day, [...(days.get(r.day) ?? []), r]);
@@ -36,8 +40,7 @@ export function byDay<T extends Dated>(rows: T[]): { day: string; notes: T[] }[]
     .map(([day, notes]) => ({
       day,
       notes: notes
-        .sort((a, b) => (a.kind === b.kind ? a.createdAt.getTime() - b.createdAt.getTime() : a.kind === "entry" ? -1 : 1))
-        .slice(0, MAX_PER_DAY),
+        .sort((a, b) => (a.kind === b.kind ? a.createdAt.getTime() - b.createdAt.getTime() : a.kind === "entry" ? -1 : 1)),
     }));
 }
 

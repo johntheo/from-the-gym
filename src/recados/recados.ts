@@ -106,6 +106,7 @@ export async function sendRecado(
 
   const recado = await write(casting, facts, "note", llm);
   const [id] = await saveWritings(lifterId, [recado], { demo: reason === "demo", day });
+  if (!id) return null; // the day filled up while it was being written
   // The tap opens the diary on this note: it scrolls there and counts as read.
   const payload = { title: CAST.find((c) => c.id === casting.character)!.name, body: recado.text, url: `/#${id}` };
   const statuses = await Promise.all(

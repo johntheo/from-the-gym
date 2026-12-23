@@ -20,7 +20,10 @@ export function Revalidate({ stamp, version }: { stamp: string; version: string 
   // Before paint, so not even a frame of the old notes.
   useLayoutEffect(() => {
     const stale = cookieVersion() !== version;
-    document.documentElement.classList.toggle("stale", stale);
+    const html = document.documentElement;
+    html.classList.toggle("stale", stale);
+    // For STALE_SCRIPT (lib/session): the next Back to the home compares the cookie with this, before any paint.
+    if (!stale) html.dataset.v = version;
     if (stale) router.refresh();
     // The fresh render may not have this component (logged out after a disconnect): unmounting shows the page again.
     return () => void document.documentElement.classList.remove("stale");

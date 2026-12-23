@@ -1,7 +1,9 @@
+import { and, count, eq, sql } from "drizzle-orm";
 import { CAST, type Role } from "@/cast/art";
 import type { Casting } from "@/cast/casting";
 import { db } from "@/db";
 import { entries } from "@/db/schema";
+import { MAX_PER_DAY } from "@/lib/days";
 import { exerciseName, type Facts } from "@/facts/facts";
 
 // Escritor: turns one casting (fact + character + role) into an entry or a recado.
@@ -273,17 +275,28 @@ export function openRouterLlm(key = process.env.OPENROUTER_API_KEY, model = proc
   };
 }
 
-/** Saves the texts on the lifter's diary `day` ("YYYY-MM-DD" in their zone, src/lib/days.ts). Returns their ids. */
+/**
+ * Saves the texts on the lifter's diary `day` ("YYYY-MM-DD" in their zone, src/lib/days.ts). Returns their ids, or []
+ * when they don't fit: the day would pass `max` notes of any kind (MAX_PER_DAY), or the workout already has its page.
+ * Checked under a lock on lifter+day, so two writers racing for the same day (a retry while the first run is still
+ * writing, a webhook and a recado) never both get in.
+ */
 export async function saveWritings(
   lifterId: string,
   written: Written[],
-  { day, workoutId, demo }: { day: string; workoutId?: string; demo?: boolean },
-  conn: Pick<typeof db, "insert"> = db,
+  { day, workoutId, demo, max = MAX_PER_DAY }: { day: string; workoutId?: string; demo?: boolean; max?: number },
 ): Promise<string[]> {
   if (!written.length) return [];
-  const rows = await conn
-    .insert(entries)
-    .values(written.map(({ casting: { fact, type, character, role }, kind, text, source }) => ({ lifterId, kind, fact, type, character, role, text, source, workoutId, demo, day })))
-    .returning({ id: entries.id });
-  return rows.map((r) => r.id);
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${lifterId}/${day}`}))`);
+    const mine = eq(entries.lifterId, lifterId);
+    const [{ n }] = await tx.select({ n: count() }).from(entries).where(and(mine, eq(entries.day, day)));
+    if (n + written.length > max) return [];
+    if (workoutId && (await tx.select({ id: entries.id }).from(entries).where(and(mine, eq(entries.workoutId, workoutId))).limit(1)).length) return [];
+    const rows = await tx
+      .insert(entries)
+      .values(written.map(({ casting: { fact, type, character, role }, kind, text, source }) => ({ lifterId, kind, fact, type, character, role, text, source, workoutId, demo, day })))
+      .returning({ id: entries.id });
+    return rows.map((r) => r.id);
+  });
 }

@@ -7,7 +7,7 @@ import { extractFacts, type Facts } from "@/facts/facts";
 import type { HevyExerciseTemplate, HevyWorkout } from "@/facts/hevy";
 import { openRouterLlm, saveWritings, write, type Llm } from "@/writer/writer";
 import { firstDays, type PlannedDay } from "./days";
-import { claimDelivery, deliver } from "./deliveries";
+import { claimDelivery, deliver, forgetPastDeliveries } from "./deliveries";
 import { leastRecent, notesOn } from "./diary";
 
 // The first diary: right after connecting, today and the last days with a workout are written in the background (after()),
@@ -72,6 +72,7 @@ export async function firstDiaryPlan(lifterId: string, timeZone: string, now = n
  */
 export async function writeFirstDiary(lifterId: string, timeZone: string, llm: Llm | null = openRouterLlm()) {
   const { days, facts, castings } = await firstDiaryPlan(lifterId, timeZone);
+  await forgetPastDeliveries(lifterId, days.flatMap((d) => (d.written || !d.workoutId ? [] : [d.workoutId])));
   for (const d of days) {
     if (d.written) continue;
     try {
@@ -80,7 +81,8 @@ export async function writeFirstDiary(lifterId: string, timeZone: string, llm: L
       } else if (castings.length && !(await notesOn(lifterId, d.day))) {
         const past = (await db.select({ type: entries.type }).from(entries).where(eq(entries.lifterId, lifterId)).orderBy(desc(entries.createdAt))).map((p) => p.type);
         const casting = { ...leastRecent(castings, past), character: "the-locker" as const };
-        await saveWritings(lifterId, [await write(casting, facts, "note", llm)], { day: d.day });
+        // max 1: a Try again while the first run is still writing must not leave a second recado on the day (QA 54).
+        await saveWritings(lifterId, [await write(casting, facts, "note", llm)], { day: d.day, max: 1 });
       }
     } catch (err) {
       console.error("primeiro diário: um dia falhou", err);

@@ -28,7 +28,7 @@ describe("dayHeading", () => {
 describe("byDay", () => {
   const n = (id: string, day: string, kind: "entry" | "note", min: number) => ({ id, day, kind, createdAt: new Date(Date.UTC(2026, 11, 1, 0, min)) });
 
-  it("dias do mais novo ao mais velho; no máximo 3 por dia, treino primeiro, depois recados por hora", () => {
+  it("dias do mais novo ao mais velho; treino primeiro, depois recados por hora", () => {
     const days = byDay([
       n("r1", "2026-12-23", "note", 1),
       n("r2", "2026-12-23", "note", 2),
@@ -38,8 +38,9 @@ describe("byDay", () => {
       n("old", "2026-12-20", "note", 0),
     ]);
     expect(days.map((d) => d.day)).toEqual(["2026-12-23", "2026-12-20"]);
-    expect(days[0].notes.map((x) => x.id)).toEqual(["w1", "w2", "r1"]);
-    expect(days[0].notes).toHaveLength(MAX_PER_DAY);
+    // QA 53: a day from before the cap with more than MAX_PER_DAY notes shows them all; none out of reach.
+    expect(days[0].notes.map((x) => x.id)).toEqual(["w1", "w2", "r1", "r2", "r3"]);
+    expect(days[0].notes.length).toBeGreaterThan(MAX_PER_DAY);
   });
 });
 

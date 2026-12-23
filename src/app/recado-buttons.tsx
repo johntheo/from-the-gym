@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 // Both components below re-check the subscription when the other one changes it.
@@ -59,8 +59,6 @@ async function startTexts(): Promise<Push | undefined> {
   window.dispatchEvent(new Event(CHANGED));
 }
 
-const STOPPED = "Texts stopped. Your notes still land here.";
-
 const MESSAGES: Record<Push, string> = {
   loading: "",
   off: "",
@@ -71,38 +69,12 @@ const MESSAGES: Record<Push, string> = {
   unsupported: "This browser can't get texts. Your notes still land here.",
 };
 
-/** "Let your gym text you", "Stop the texts" and the demo "Get a note now". Shown after the first Logbook. */
+/** The demo "Get a note now", on /notes. Turning texts on and off is the menu's switch (TextsSwitch). */
 export function RecadoButtons() {
   const router = useRouter();
-  const [push, setPush] = usePush();
+  const [push] = usePush();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-
-  async function letGymText() {
-    setBusy(true);
-    setStatus("");
-    try {
-      const no = await startTexts();
-      if (no) setPush(no);
-    } catch {
-      setStatus("Your gym couldn't get your number. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function stop() {
-    setBusy(true);
-    setStatus("");
-    try {
-      await stopTexts();
-      setStatus(STOPPED);
-    } catch {
-      setStatus("Your gym didn't hear you. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function sendNow() {
     setBusy(true);
@@ -122,18 +94,8 @@ export function RecadoButtons() {
     }
   }
 
-  const canAsk = push === "loading" || push === "off" || push === "later";
   return (
     <div className="recado-actions">
-      {canAsk && (
-        <>
-          <p>Your equipment will text you when you skip your usual day. One a day at most, three a week, never at night.</p>
-          {/* Rendered (disabled) while loading so the layout doesn't jump. */}
-          <button type="button" className="tape" onClick={letGymText} disabled={busy || push === "loading"}>
-            Let your gym text you
-          </button>
-        </>
-      )}
       <span className="try">
         <button type="button" className="plain" onClick={sendNow} disabled={busy}>
           Get a note now
@@ -141,14 +103,8 @@ export function RecadoButtons() {
         <span className="muted">try it</span>
       </span>
       <p className="muted" role="status">
-        {status || MESSAGES[push]}
+        {status || (push === "on" || push === "loading" ? "" : MESSAGES[push] || "Texts are off. Turn them on in the menu.")}
       </p>
-      {/* Discreet on purpose: turning texts off shouldn't be the loudest thing in the section. */}
-      {push === "on" && (
-        <button type="button" className="link" onClick={stop} disabled={busy}>
-          Stop the texts
-        </button>
-      )}
     </div>
   );
 }
@@ -158,6 +114,7 @@ export function TextsSwitch() {
   const [push, setPush] = usePush();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const id = useId();
   const on = push === "on";
   const can = on || push === "off" || push === "later";
 
@@ -182,8 +139,8 @@ export function TextsSwitch() {
   return (
     <div className="row switch-row">
       <span className="row-text">
-        <span className="row-title" id="texts-label">Let your gym text you</span>
-        <span className="row-sub" id="texts-line" role="status">{line}</span>
+        <span className="row-title" id={`${id}-label`}>Let your gym text you</span>
+        <span className="row-sub" id={`${id}-line`} role="status">{line}</span>
       </span>
       {/* aria-disabled, not disabled: it stays in the Tab order so the line above (its description) is heard. */}
       <button
@@ -191,8 +148,8 @@ export function TextsSwitch() {
         role="switch"
         className="switch"
         aria-checked={on}
-        aria-labelledby="texts-label"
-        aria-describedby="texts-line"
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-line`}
         aria-disabled={!can || busy || undefined}
         aria-busy={busy}
         onClick={toggle}

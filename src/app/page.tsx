@@ -7,7 +7,7 @@ import { syncLifter } from "@/lib/hevy-sync";
 import { daysLeft } from "@/lib/retention";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { ensureLogbook, exampleLogbook, recados } from "@/logbook/logbook";
-import { AppBar, MenuLink } from "./app-bar";
+import { AppBar, MenuLink, OutMenu } from "./app-bar";
 import { ConfirmDelete } from "./confirm-delete";
 import { Erased } from "./erased";
 import { ErrorNote, ExampleStack, HevyAlert, LoadingStack, Logbook, LooseNote } from "./logbook-view";
@@ -22,19 +22,6 @@ const ERRORS: Record<string, string> = {
 type Params = Promise<{ error?: string; erased?: string }>;
 
 const TOKEN_WAIT_MS = 1_500;
-
-/** Logged out, the menu: the way in, the example and Privacy. */
-const OutMenu = () => (
-  <>
-    <nav aria-label="From the Gym">
-      <MenuLink plain href="/oauth/connect" title="Connect Hevy" sub="Read-only. We never change your workouts unless you ask." />
-      <MenuLink href="/example" title="Read an example diary" />
-      <MenuLink href="/privacy" title="Privacy" />
-    </nav>
-    {/* Text only, no Hevy logo (Developer Terms). Shown in the app, never on the cards. */}
-    <p className="muted fine">Works with Hevy. Not made by Hevy.</p>
-  </>
-);
 
 async function Connection({ searchParams }: { searchParams: Params }) {
   const lifterId = verifySession((await cookies()).get(SESSION_COOKIE)?.value);
@@ -107,7 +94,7 @@ async function Connection({ searchParams }: { searchParams: Params }) {
 
   const menu = (
     <>
-      <MenuLink href="/notes" title="Notes left for you" sub={inbox.length ? "What your gym said while you were away." : "None yet. When your gym misses you, it'll leave one."} badge={newNotes ? `${newNotes} new` : undefined} />
+      <MenuLink href="/notes" title="Notes left for you" sub={inbox.length ? "What your gym said while you were away." : "None yet. When your gym misses you, it'll leave one."} badge={newNotes ? `${newNotes} new` : inbox.length ? String(inbox.length) : undefined} />
       <TextsSwitch />
       <h3 className="menu-label">Your data</h3>
       <p className="row account">

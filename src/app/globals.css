@@ -98,8 +98,7 @@ a.tape:hover { transform: rotate(-1deg); }
   background: var(--locker-deep);
   color: var(--paper);
 }
-.appbar .brand { gap: var(--space-3); text-decoration: none; font: 30px var(--font-hand); }
-.appbar .brand img { width: 34px; height: 34px; }
+.appbar .brand img { display: block; width: auto; height: 38px; }
 .appbar .bar-title { font: var(--text-md) var(--font-type); margin: 0; flex: 1; text-align: center; padding-right: var(--tap); }
 .appbar .menu, .appbar .back {
   position: relative;
@@ -354,7 +353,7 @@ footer a { display: inline-flex; align-items: center; justify-content: center; m
   .stack .slips + .slips, .stack .lede + .slips { margin-top: var(--space-8); }
   .stack > [role="status"] .slips, .stack .lede, .stack .after, .stack .note { max-width: 560px; }
   .stack .ghost { display: none; }
-  .sheet { width: 420px; height: 100vh; max-height: 100vh; margin: 0 0 0 auto; border-radius: 12px 0 0 12px; }
+  .sheet { width: 420px; height: 100vh; max-height: 100vh; margin: 0 0 0 auto; border-radius: 0; }
   .sheet[open] { animation-name: slide; }
   .sheet-body::before { display: none; }
   @keyframes slide { from { transform: translateX(24px); opacity: 0; } }

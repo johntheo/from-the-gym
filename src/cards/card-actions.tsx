@@ -12,7 +12,7 @@ const DOWNLOADS: [CardFormat, string][] = [
 
 /** The paper plane: Share, on each bilhete and in the sheet. */
 export const PlaneIcon = () => (
-  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
     <path d="M21 3L3 10.5l7 2.5 2.5 7L21 3zM10 13l11-10" />
   </svg>
 );

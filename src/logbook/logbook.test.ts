@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { entries, lifters, workouts } from "@/db/schema";
+import { entries, lifters, pushSubscriptions, workouts } from "@/db/schema";
+import { lifterZone } from "@/lib/entry";
 import { emptyAccount } from "@/facts/personas/empty-account";
 import { januaryGhost } from "@/facts/personas/january-ghost";
 import { newAccount } from "@/facts/personas/new-account";
@@ -52,12 +53,42 @@ describe("diário por dia", () => {
       { ...row, kind: "entry", day: "2026-11-24", createdAt: at(60 * 24 * 29) },
       { ...row, kind: "entry", day: "2026-11-23", createdAt: at(60 * 24 * 30) },
     ]);
-    const feed = await diaryFeed(id, 2);
+    const feed = await diaryFeed(id, "UTC", 2);
     expect(feed.days.map((d) => d.day)).toEqual(["2026-12-23", "2026-11-24"]);
     expect(feed.days[0].notes.map((n) => n.kind)).toEqual(["entry", "note", "note", "note"]);
     expect(feed.days[0].notes[0]).toMatchObject({ title: "Chest Day", readAt: null });
     expect(feed.more).toBe(true);
-    expect((await diaryFeed(id, FEED_DAYS)).more).toBe(false);
+    expect((await diaryFeed(id, "UTC", FEED_DAYS)).more).toBe(false);
+    await db.delete(lifters).where(eq(lifters.id, id));
+  });
+
+  // QA 57: the day stored when the page was written can be another zone's; the feed buckets by the zone it shows.
+  const lateNight = async (timeZone: string | null, startTime: Date, stored: string) => {
+    const [{ id }] = await db
+      .insert(lifters)
+      .values({ hevyUserId: `feedzone-${Date.now()}-${Math.random()}`, username: "z", accessToken: "x", refreshToken: "x", accessTokenExpiresAt: new Date(), timeZone })
+      .returning({ id: lifters.id });
+    await db.insert(workouts).values({ lifterId: id, id: `late-${id}`, startTime, data: { title: "Late Night" } });
+    await db.insert(entries).values({
+      lifterId: id, fact: "f", type: "t", character: "the-locker", role: "noir", text: "x", source: "fallback",
+      kind: "entry", workoutId: `late-${id}`, day: stored, createdAt: startTime,
+    });
+    return id;
+  };
+
+  it("sem push, salvo em Los Angeles, navegador em São Paulo: o treino das 23:50 de 22/12 (LA) fica em 23/12", async () => {
+    const id = await lateNight("America/Los_Angeles", new Date("2026-12-23T07:50:00Z"), "2026-12-22");
+    const feed = await diaryFeed(id, await lifterZone(id, "America/Sao_Paulo"));
+    expect(feed.days.map((d) => d.day)).toEqual(["2026-12-23"]);
+    expect(feed.days[0].notes[0].title).toBe("Late Night");
+    await db.delete(lifters).where(eq(lifters.id, id));
+  });
+
+  it("com push em Tóquio: o dia é o de Tóquio, não o salvo", async () => {
+    const id = await lateNight(null, new Date("2026-12-22T15:30:00Z"), "2026-12-22");
+    await db.insert(pushSubscriptions).values({ endpoint: `https://push.test/${id}`, lifterId: id, p256dh: "x", auth: "x", timeZone: "Asia/Tokyo" });
+    const feed = await diaryFeed(id, await lifterZone(id, "America/Sao_Paulo"));
+    expect(feed.days.map((d) => d.day)).toEqual(["2026-12-23"]);
     await db.delete(lifters).where(eq(lifters.id, id));
   });
 });

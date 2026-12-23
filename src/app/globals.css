@@ -93,14 +93,18 @@ a.tape:hover { transform: rotate(-1deg); }
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
+  box-sizing: content-box;
   height: var(--bar);
-  padding: 0 var(--space-2) 0 var(--space-4);
+  padding: env(safe-area-inset-top) max(var(--space-2), env(safe-area-inset-right)) 0 max(var(--space-4), env(safe-area-inset-left));
   background: var(--locker-deep);
   color: var(--paper);
 }
-.appbar .brand img { display: block; width: auto; height: 38px; }
+/* The lockup shrinks before the menu button leaves the screen (QA 42). */
+.appbar .brand { min-width: 0; flex: 0 1 auto; }
+.appbar .brand img { display: block; width: 158px; max-width: 100%; height: auto; }
 .appbar .bar-title { font: var(--text-md) var(--font-type); margin: 0; flex: 1; text-align: center; padding-right: var(--tap); }
 .appbar .menu, .appbar .back {
+  flex: none;
   position: relative;
   justify-content: center;
   width: var(--tap);
@@ -230,7 +234,7 @@ a.tape:hover { transform: rotate(-1deg); }
 /* The page behind an open sheet doesn't scroll; the gutter keeps the desktop layout from jumping. */
 html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
-.sheet-body { padding: var(--space-3) var(--space-6) var(--space-8); }
+.sheet-body { padding: var(--space-3) max(var(--space-6), env(safe-area-inset-right)) calc(var(--space-8) + env(safe-area-inset-bottom)) max(var(--space-6), env(safe-area-inset-left)); }
 .sheet-body::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto var(--space-4); border-radius: 2px; background: var(--rule); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
 .sheet-head h2 { font: var(--text-md) var(--font-type); text-transform: uppercase; letter-spacing: 0.08em; margin: 0; }
@@ -314,6 +318,7 @@ button.plain {
   cursor: pointer;
 }
 button:disabled { cursor: progress; opacity: 0.6; }
+button.plain[aria-disabled="true"] { cursor: default; color: var(--ink-muted); border-color: var(--ink-muted); }
 
 .data { list-style: none; padding: var(--space-4) 0 0; margin: 0; border-top: 1px solid var(--rule); }
 .data li { margin: 0 0 var(--space-4); }
@@ -346,7 +351,7 @@ footer a { display: inline-flex; align-items: center; justify-content: center; m
 /* Desktop: a mural in three columns; sheets open from the right. */
 @media (min-width: 1024px) {
   :root { --bar: 64px; }
-  .appbar { padding: 0 var(--space-8); }
+  .appbar { padding-left: max(var(--space-8), env(safe-area-inset-left)); padding-right: max(var(--space-8), env(safe-area-inset-right)); }
   main.stack { max-width: 1200px; padding: var(--space-12) var(--space-8); }
   .stack .slips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-8) var(--space-8); align-items: start; }
   .stack .slips .slip { width: 100%; margin: 0; }

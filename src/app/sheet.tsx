@@ -1,11 +1,14 @@
 "use client";
 
 import { track } from "@vercel/analytics";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /**
  * A button that opens a modal sheet (native <dialog>): focus goes to its title, Esc closes it, and so does a tap on the scrim;
  * on close focus goes back to the button. `lazy` mounts the contents only while open (the share sheet renders a PNG). `event` is tracked on each open.
+ * The browser's Back closes it (an extra history entry while open). A link inside closes it before navigating, and so does
+ * leaving the route: Next keeps the old page hidden (Activity), and a modal left open there made the next page inert (QA 40).
  */
 export function Sheet({ title, label, buttonClass, button, lazy, event, children }: { title: string; label?: string; buttonClass?: string; button: ReactNode; lazy?: boolean; event?: string; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -13,6 +16,27 @@ export function Sheet({ title, label, buttonClass, button, lazy, event, children
   const heading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState(false);
   const id = useId();
+  // How it's closing: Back already popped our history entry; a link click leaves it behind for the new page to push over.
+  const closing = useRef<"back" | "link" | null>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const d = dialog.current;
+    return () => d?.close();
+  }, []);
+  useEffect(() => {
+    dialog.current?.close();
+  }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onPop = () => {
+      if (history.state?.ftgSheet === id) return;
+      closing.current = "back";
+      dialog.current?.close();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [open, id]);
   return (
     <>
       <button
@@ -26,6 +50,7 @@ export function Sheet({ title, label, buttonClass, button, lazy, event, children
           setOpen(true);
           if (event) track(event);
           dialog.current?.showModal();
+          history.pushState({ ftgSheet: id }, "");
           heading.current?.focus();
         }}
       >
@@ -37,10 +62,16 @@ export function Sheet({ title, label, buttonClass, button, lazy, event, children
         className="sheet"
         aria-labelledby={id}
         onClose={() => {
+          if (!closing.current && history.state?.ftgSheet === id) history.back();
+          const leaving = closing.current === "link";
+          closing.current = null;
           setOpen(false);
-          trigger.current?.focus();
+          if (!leaving) trigger.current?.focus();
         }}
-        onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
+        onClick={(e) => {
+          if ((e.target as Element).closest("a[href]")) closing.current = "link";
+          if (e.target === e.currentTarget || closing.current === "link") dialog.current?.close();
+        }}
       >
         <div className="sheet-body">
           <div className="sheet-head">

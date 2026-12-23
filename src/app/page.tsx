@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { getLifter, markSeen, TokenRejected } from "@/lib/hevy-oauth";
 import { syncLifter } from "@/lib/hevy-sync";
 import { daysLeft } from "@/lib/retention";
+import { NOTES_READ_COOKIE, notesReadAt } from "@/lib/notes-read";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { lifterZone } from "@/lib/entry";
 import { TZ_COOKIE } from "@/lib/zone";
@@ -92,11 +93,13 @@ async function Connection({ searchParams }: { searchParams: Params }) {
     ensureLogbook(lifter.id), diaryPages(lifter.id), recados(lifter.id), lifterZone(lifter.id, jar.get(TZ_COOKIE)?.value),
   ]);
 
-  const newNotes = inbox.filter((r) => r.createdAt > lifter.lastSeenAt).length;
+  // New = after the last home visit (before markSeen) and after the last read on /notes (cookie, QA 41).
+  const readAt = notesReadAt(lifter.lastSeenAt, jar.get(NOTES_READ_COOKIE)?.value);
+  const newNotes = inbox.filter((r) => r.createdAt > readAt).length;
 
   const menu = (
     <>
-      <MenuLink href={`/notes?since=${lifter.lastSeenAt.getTime()}`} title="Notes left for you" sub={inbox.length ? "What your gym said while you were away." : "None yet. When your gym misses you, it'll leave one."} badge={newNotes ? `${newNotes} new` : inbox.length ? String(inbox.length) : undefined} />
+      <MenuLink href={`/notes?since=${readAt.getTime()}`} title="Notes left for you" sub={inbox.length ? "What your gym said while you were away." : "None yet. When your gym misses you, it'll leave one."} badge={newNotes ? `${newNotes} new` : inbox.length ? String(inbox.length) : undefined} />
       <TextsSwitch />
       <h3 className="menu-label">Your data</h3>
       <p className="row account">

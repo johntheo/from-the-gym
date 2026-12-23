@@ -3,6 +3,7 @@
 import { track } from "@vercel/analytics";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { NOTES_READ_COOKIE } from "@/lib/notes-read";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 // Both components below re-check the subscription when the other one changes it.
@@ -82,6 +83,8 @@ async function startTexts(): Promise<Push | undefined> {
   changed();
 }
 
+const NO_FACTS = "Your gym hasn't seen enough workouts to say anything yet. Log a few more in Hevy and it will.";
+
 const MESSAGES: Record<Push, string> = {
   loading: "",
   off: "",
@@ -98,7 +101,9 @@ export function RecadoButtons() {
   const router = useRouter();
   const [push] = usePush();
   const [busy, setBusy] = useState(false);
+  const [quiet, setQuiet] = useState(false);
   const [status, setStatus] = useState("");
+  const statusId = useId();
 
   async function sendNow() {
     setBusy(true);
@@ -106,7 +111,10 @@ export function RecadoButtons() {
     try {
       const res = await send("POST", "/push/recado", {});
       if (res.status === 429) return setStatus("Give your gym a moment. It just wrote to you.");
-      if (res.status === 409 && (await res.clone().json()).error === "reconnect hevy") return setStatus("Reconnect Hevy first. Your gym can't read you right now.");
+      const conflict = res.status === 409 && ((await res.clone().json()) as { error?: string }).error;
+      if (conflict === "reconnect hevy") return setStatus("Reconnect Hevy first. Your gym can't read you right now.");
+      // Nothing to write about yet: trying again won't change that until a new workout lands, so the button goes quiet.
+      if (conflict === "no facts yet") return setQuiet(true), setStatus(NO_FACTS);
       if (!res.ok) throw new Error(String(res.status));
       const { pushed } = (await res.json()) as { pushed: number };
       if (pushed > 0) setStatus("Sent. Check your notifications.");
@@ -122,16 +130,25 @@ export function RecadoButtons() {
   return (
     <div className="recado-actions">
       <span className="try">
-        <button type="button" className="plain" onClick={sendNow} disabled={busy}>
+        {/* aria-disabled, not disabled: it stays in the Tab order and the status says why. */}
+        <button type="button" className="plain" onClick={quiet ? undefined : sendNow} disabled={busy} aria-disabled={quiet || undefined} aria-describedby={quiet ? statusId : undefined}>
           Get a note now
         </button>
         <span className="muted">try it</span>
       </span>
-      <p className="muted" role="status">
+      <p className="muted" role="status" id={statusId}>
         {status || (push === "on" || push === "loading" ? "" : MESSAGES[push] || "Texts are off. Turn them on in the menu.")}
       </p>
     </div>
   );
+}
+
+/** Tells the server this browser has read the recados up to `at` (the newest one's time), for "new" and the menu count. */
+export function MarkNotesRead({ at }: { at: number }) {
+  useEffect(() => {
+    document.cookie = `${NOTES_READ_COOKIE}=${at}; path=/; max-age=31536000; samesite=lax`;
+  }, [at]);
+  return null;
 }
 
 /** "Let your gym text you" as a switch, in the menu sheet. Off where this browser can't get texts, with the reason. */

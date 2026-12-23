@@ -8,8 +8,8 @@ import { entries, lifters, workouts } from "@/db/schema";
 import { encrypt } from "@/lib/crypto";
 import { signSession } from "@/lib/session";
 
-const cookie = vi.hoisted(() => ({ value: "" }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: cookie.value }) }) }));
+const cookie = vi.hoisted(() => ({ value: "", read: "" }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => ({ value: name === "ftg_notes_read" ? cookie.read : cookie.value }) }) }));
 // connection(): resolve na request real; num prerender (Partial Prefetching) nunca resolve.
 const request = vi.hoisted(() => ({ connection: () => Promise.resolve() }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {}, connection: () => request.connection() }));
@@ -213,6 +213,12 @@ describe("logado, com páginas", () => {
     const html = await render();
     expect(html).toContain("2 new</span>");
     expect(html).toMatch(/<button[^>]*aria-label="Menu, 2 new notes"/);
+    // Read on /notes (cookie): the menu stops counting them.
+    cookie.read = String(Date.now() + 1000);
+    const after = await render();
+    expect(after).not.toContain("new</span>");
+    expect(after).toMatch(/<button[^>]*aria-label="Menu"/);
+    cookie.read = "";
   });
 });
 

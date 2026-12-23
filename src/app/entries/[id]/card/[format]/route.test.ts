@@ -56,6 +56,9 @@ describe("GET /entries/:id/card/:format", () => {
       expect(res.headers.get("cache-control")).toBe("private, no-store");
       // One name per entry, so a second page's download doesn't overwrite (or become "(1)") the first one.
       expect(res.headers.get("content-disposition")).toMatch(new RegExp(`filename="from-the-gym-\\d{4}-\\d{2}-\\d{2}-${entryId.slice(0, 8)}-${format}\\.png"`));
+      // ImageResponse renders as the body is read. Read it here: left unread, the render (CPU-bound, first one loads fonts and wasm)
+      // ran on into the next tests and pushed their DB reads past 5 s on CI.
+      expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(0);
     }
   }, 30_000);
 
@@ -65,12 +68,12 @@ describe("GET /entries/:id/card/:format", () => {
       .values({ lifterId: owner, kind: "note", fact: "longestGap", type: "longestGap", character: "the-locker", role: "noir", text: "66 days. Still here.", source: "fallback" })
       .returning();
     expect((await get(note.id, "9x16", owner)).status).toBe(404);
-  }, 30_000);
+  });
 
   it("is a 404 without a session, for another lifter, a bad id or a bad format", async () => {
     expect((await get(entryId, "1x1")).status).toBe(404);
     expect((await get(entryId, "1x1", other)).status).toBe(404);
     expect((await get("not-a-uuid", "1x1", owner)).status).toBe(404);
     expect((await get(entryId, "4x5", owner)).status).toBe(404);
-  }, 30_000); // a busy CI runner can take >5 s for these DB reads while other suites render cards
+  });
 });

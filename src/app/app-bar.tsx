@@ -58,9 +58,10 @@ export function MenuLink({ href, title, sub, badge, plain }: { href: string; tit
       </svg>
     </>
   );
-  // OAuth and other non-page routes go through a plain <a>. `replace` swaps the open sheet's history entry for the new page, so Back leaves in one step.
+  // OAuth and other non-page routes go through a plain <a>. `replace` swaps the open sheet's history entry for the new page, so Back leaves in one step
+  // (`data-replace` does the same for the plain <a>, in Sheet).
   return plain ? (
-    <a className="row" href={href}>
+    <a className="row" href={href} data-replace>
       {body}
     </a>
   ) : (

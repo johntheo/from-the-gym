@@ -11,21 +11,32 @@ export const FORMATS = ["1x1", "9x16"] as const;
 export type CardFormat = (typeof FORMATS)[number];
 export type CardEntry = { text: string; character: string; role: string; createdAt: Date };
 
+// Tokens from docs/brand/ui-identity.md (Satori can't read CSS variables, so the values are repeated here).
 const INK = "#1D2A4A";
 const INK_MUTED = "#4A5468";
 const PAPER = "#F6F0E1";
 const LOCKER = "#2E4A3B";
 const RED = "#C8321E";
 const RULE = "#D8CDB4";
+const TAPE = "#E9D9A6"; // --tape (#58)
 const SHADOW_NOTE = "0 1px 0 rgba(0,0,0,0.15), 0 6px 14px -6px rgba(0,0,0,0.45)";
-const BORDER = 36; // locker green around the note
-export const FOOTER = "From the Gym · What does your gym think?";
+export const TAPE_TEXT = "What does your gym think?";
+const LOGO_RATIO = 365.96 / 92; // viewBox of brand/logo-lockup-horizontal-on-dark.svg
 
-const LAYOUT = {
-  "1x1": { width: 1080, height: 1080, art: 230, top: 56, rulesFrom: 352, sizes: [96, 82, 68], name: 32, date: 64, tape: 30 },
-  "9x16": { width: 1080, height: 1920, art: 400, top: 150, rulesFrom: 700, sizes: [120, 104, 90], name: 40, date: 84, tape: 34 },
+// Everything in card pixels. The note is the paper; the locker green shows around it and holds the logo.
+// 1:1: text stays ≥150px from the sides, so Instagram's 3:4 profile grid doesn't crop it.
+// 9:16: art, text, tape and logo stay out of the top and bottom 270px, where the Stories UI sits.
+export const LAYOUT = {
+  "1x1": {
+    width: 1080, height: 1080, note: { top: 36, bottom: 930 }, left: 156, right: 150,
+    art: 200, artTop: 72, rulesFrom: 336, sizes: [88, 76, 62], date: 60, name: 40, tape: 36, tapeTop: 896, logo: 60, logoTop: 996,
+  },
+  "9x16": {
+    width: 1080, height: 1920, note: { top: 36, bottom: 1520 }, left: 156, right: 100,
+    art: 300, artTop: 290, rulesFrom: 660, sizes: [104, 92, 80], date: 80, name: 44, tape: 40, tapeTop: 1482, logo: 72, logoTop: 1568,
+  },
 } as const;
-const MARGIN_X = 120;
+const BORDER = 36;
 
 /** Handwriting size for the entry: shorter texts get bigger letters. Entries are ≤45 words (src/writer). */
 export function entryFontSize(text: string, format: CardFormat): number {
@@ -57,34 +68,46 @@ const loadFonts = () =>
     throw err;
   }));
 
+let logo: Promise<string> | undefined;
+const loadLogo = () =>
+  (logo ??= readFile(join(process.cwd(), "src/cards/brand/logo-lockup-horizontal-on-dark.svg")).then(
+    (b) => `data:image/svg+xml;base64,${b.toString("base64")}`,
+    (err) => {
+      logo = undefined;
+      throw err;
+    },
+  ));
+
 export async function cardImage(entry: CardEntry, format: CardFormat, headers?: HeadersInit): Promise<ImageResponse> {
   const L = LAYOUT[format];
   const size = entryFontSize(entry.text, format);
   const line = Math.round(size * 1.05);
   const character = CAST.find((c) => c.id === entry.character);
   const svg = characterSvg(entry.character as CharacterId, entry.role as Role);
-  const rules = Array.from({ length: Math.floor((L.height - L.rulesFrom) / line) }, (_, i) => L.rulesFrom + i * line);
+  const rules = Array.from({ length: Math.floor((L.note.bottom - L.rulesFrom) / line) + 1 }, (_, i) => L.rulesFrom + i * line);
+  const textWidth = L.width - L.left - L.right;
 
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", padding: BORDER, background: LOCKER }}>
-      <div
-        style={{
-          width: "100%", height: "100%", display: "flex", position: "relative", overflow: "hidden",
-          background: PAPER, color: INK, borderRadius: 2, boxShadow: SHADOW_NOTE, transform: "rotate(-0.8deg)",
-        }}
-      >
-        {rules.map((y) => (
-          <div key={y} style={{ position: "absolute", left: 0, right: 0, top: y, height: 2, background: RULE }} />
-        ))}
-        <div style={{ position: "absolute", left: MARGIN_X - 24, top: 0, bottom: 0, width: 2, background: RED }} />
+      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: LOCKER, color: INK }}>
+        <div
+          style={{
+            position: "absolute", left: BORDER, right: BORDER, top: L.note.top, height: L.note.bottom - L.note.top,
+            display: "flex", overflow: "hidden", background: PAPER, borderRadius: 2, boxShadow: SHADOW_NOTE,
+          }}
+        >
+          {rules.map((y) => (
+            <div key={y} style={{ position: "absolute", left: 0, right: 0, top: y - L.note.top, height: 2, background: RULE }} />
+          ))}
+          <div style={{ position: "absolute", left: L.left - BORDER - 24, top: 0, bottom: 0, width: 2, background: RED }} />
+        </div>
 
-        <div style={{ position: "absolute", left: MARGIN_X, right: 60, top: L.top, display: "flex", alignItems: "center", gap: 36 }}>
+        <div style={{ position: "absolute", left: L.left, width: textWidth, top: L.artTop, display: "flex", alignItems: "center", gap: 32 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
           <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} width={L.art} height={L.art} alt="" />
-          <div style={{ display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: "Reenie Beanie", fontSize: L.date, lineHeight: 1 }}>{date(entry.createdAt)}</div>
-            <div style={{ fontFamily: "Special Elite", fontSize: L.name, marginTop: 12, color: INK_MUTED, letterSpacing: "0.08em" }}>
+            <div style={{ fontFamily: "Special Elite", fontSize: L.name, lineHeight: 1.2, marginTop: 12, color: INK_MUTED, letterSpacing: "0.06em" }}>
               {(character?.name ?? entry.character).toUpperCase()}
             </div>
           </div>
@@ -93,7 +116,7 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
         {/* Line height = rule gap and the first baseline on the first rule, so the handwriting sits on the lines. */}
         <div
           style={{
-            position: "absolute", left: MARGIN_X, right: 64, top: L.rulesFrom - Math.round(line * 0.72),
+            position: "absolute", left: L.left, width: textWidth, top: L.rulesFrom - Math.round(line * 0.72),
             display: "flex", flexWrap: "wrap", columnGap: Math.round(size * 0.26),
             fontFamily: "Reenie Beanie", fontSize: size, lineHeight: `${line}px`,
           }}
@@ -111,26 +134,31 @@ export async function cardImage(entry: CardEntry, format: CardFormat, headers?: 
                 />
               </div>
             ) : (
-              <div key={i} style={{ display: "flex" }}>{word}</div>
+              // A word longer than the line (a URL, "aaaaaaa…") breaks instead of running off the paper.
+              <div key={i} style={{ display: "flex", maxWidth: textWidth, wordBreak: "break-all" }}>{word}</div>
             ),
           )}
         </div>
 
-        <div
-          style={{
-            position: "absolute", left: 0, right: 0, bottom: Math.round(L.height * 0.035), display: "flex", justifyContent: "center",
-          }}
-        >
+        <div style={{ position: "absolute", left: 0, right: 0, top: L.tapeTop, display: "flex", justifyContent: "center" }}>
           <div
             style={{
-              display: "flex", background: "#e9dcae", color: "#3a3424", padding: "14px 34px", transform: "rotate(-1.5deg)",
+              display: "flex", background: TAPE, color: INK, padding: "12px 32px", transform: "rotate(-1.5deg)",
               fontFamily: "Special Elite", fontSize: L.tape, borderRadius: 2, boxShadow: SHADOW_NOTE,
             }}
           >
-            {FOOTER}
+            {TAPE_TEXT}
           </div>
         </div>
-      </div>
+
+        {/* eslint-disable-next-line @next/next/no-img-element -- Satori only knows plain <img> */}
+        <img
+          src={await loadLogo()}
+          width={Math.round(L.logo * LOGO_RATIO)}
+          height={L.logo}
+          alt=""
+          style={{ position: "absolute", top: L.logoTop, left: Math.round((L.width - L.logo * LOGO_RATIO) / 2) }}
+        />
       </div>
     ),
     { width: L.width, height: L.height, fonts: await loadFonts(), headers },

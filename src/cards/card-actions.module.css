@@ -1,64 +1,48 @@
-/* Paper slips from the caderno do armário: tokens from docs/brand/ui-identity.md (no globals.css yet, #36 adds it). */
+/* Tokens from globals.css (docs/brand/ui-identity.md). Main action on tape, the rest as plain typewriter links. */
 .actions {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  color: #1d2a4a;
+  align-items: flex-start;
+  gap: var(--space-3);
 }
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.label {
-  min-width: 12ch;
-  font-size: 16px;
-  color: #4a5468;
-}
-
-.slip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
+.share {
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-8);
   border: 0;
-  border-radius: 2px;
-  background: #f6f0e1;
-  color: #1d2a4a;
-  font: inherit;
-  font-size: 16px;
-  text-decoration: none;
-  box-shadow: 0 1px 0 rgb(0 0 0 / 0.15), 0 6px 14px -6px rgb(0 0 0 / 0.45);
-  transform: rotate(-1.5deg);
+  border-radius: var(--radius);
+  background: var(--tape, #e9d9a6);
+  color: var(--ink);
+  font: var(--text-md) var(--font-type);
+  box-shadow: var(--shadow-note);
+  transform: rotate(var(--tilt));
   cursor: pointer;
 }
 
-.slip + .slip {
-  transform: rotate(1.2deg);
+.share:disabled {
+  cursor: progress;
+  color: var(--ink-muted);
 }
 
-.slip:hover {
-  text-decoration: underline;
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-6);
 }
 
-.slip:focus-visible {
-  outline: 2px solid #1d2a4a;
-  outline-offset: 3px;
+.download {
+  font-size: var(--text-sm);
 }
 
-.error {
+.status {
   margin: 0;
-  min-height: 1.4em;
-  font-size: 14px;
-  color: #4a5468;
+  min-height: 1.5em;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slip,
-  .slip + .slip {
+  .share {
     transform: none;
   }
 }

@@ -1,6 +1,6 @@
 # Marca do From the Gym
 
-**Recomendação: direção C, "O armário".** O símbolo é The Locker, personagem do elenco (#34), com papel e caneta do caderno do armário. As três direções estão em [directions.html](directions.html) ([png](directions.png)). O dono escolhe; este kit e o `public/` já estão com a C.
+**Direção escolhida: C, "O armário".** O símbolo é The Locker, personagem do elenco (#34), com papel e caneta do caderno do armário. As três direções avaliadas ficam como registro em [directions.html](directions.html) ([png](directions.png)); A e B não fazem parte do kit.
 
 ## Auditoria dos ícones do #46
 
@@ -34,7 +34,6 @@ Os 3 masters são escritos à mão. O resto sai de `pnpm brand` (`scripts/brand.
 | `*-on-dark.svg` | Lockups sobre o verde: nome em papel |
 | `brand/app-icon.svg` | Ícone do app, fundo verde sangrado |
 | `brand/png/` | PNGs: app icon 1024, Instagram, lockups, OG |
-| `brand/directions/` | Direções A e B, só para o board |
 
 ### Onde cada arquivo vai
 
@@ -43,6 +42,7 @@ Os 3 masters são escritos à mão. O resto sai de `pnpm brand` (`scripts/brand.
 | Aba do navegador | `public/favicon.ico` (16/32/48) e `public/favicon.svg` |
 | PWA (manifest, `any` e `maskable`) | `public/icon-192.png`, `public/icon-512.png` |
 | iOS, tela inicial | `public/apple-touch-icon.png` (180) |
+| Notificação no Android (badge dos recados, `public/sw.js`) | `public/badge-72.png` (silhueta branca, fundo transparente) |
 | Link compartilhado (OG/Twitter) | `public/og.png` (1200×630) |
 | **Ícone do app no portal da Hevy** | `public/icon-512.png` |
 | App stores, decks | `brand/png/app-icon-1024.png` |

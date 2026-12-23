@@ -93,6 +93,17 @@ icoImgs.forEach((img, i) => {
 });
 await writeFile(new URL("favicon.ico", pub), Buffer.concat([head, ...icoImgs]));
 
+// Notification badge (Android, used by public/sw.js): only the alpha counts, so it is the small locker in white
+// with the vent and eyes cut out, on transparent.
+const badge = smallSvg
+  .replace(/<!--[\s\S]*?-->/, "")
+  .replace(/viewBox="[^"]*"/, 'viewBox="6 0 20 32"')
+  .replace(/<rect width="32"[^>]*\/>/, "")
+  .replace(/<rect x="8"([^>]*)fill="#F6F0E1"\/>/, '<mask id="m"><rect x="8"$1fill="#fff"/>')
+  .replaceAll("#1D2A4A", "#000")
+  .replace("</svg>", '</mask><rect width="32" height="32" fill="#fff" mask="url(#m)"/></svg>');
+await writeFile(new URL("badge-72.png", pub), await sharp(Buffer.from(badge), { density: (72 * 72) / 20 }).resize(72, 72, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer());
+
 // Instagram profile: same composition as the app icon; the circle crop keeps everything (35% < 50%).
 await writeFile(new URL("instagram-profile-1080.png", pngDir), await icon(1080));
 // Lockup PNGs for docs, decks and the Hevy portal description.

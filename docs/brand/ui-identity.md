@@ -8,6 +8,7 @@ O app ainda não tem CSS nem Tailwind. Quando o #36 criar o `src/app/globals.css
 
 ```css
 :root {
+  color-scheme: light;   /* sempre papel claro; sem modo escuro */
   /* cor */
   --ink: #1D2A4A;        /* texto, traço do elenco */
   --paper: #F6F0E1;      /* bilhete, fundo de página */
@@ -39,6 +40,14 @@ O app ainda não tem CSS nem Tailwind. Quando o #36 criar o `src/app/globals.css
 ```
 
 `--ink-muted` sobre papel: 6,69:1 (AA). Para os outros contrastes, veja a tabela no README.
+
+## Sem modo escuro
+
+O app é **sempre papel claro**, mesmo com o sistema em modo escuro. O caderno do armário é papel; não existe versão noturna.
+
+- `color-scheme: light` no `:root`, para formulários, barras de rolagem e o fundo padrão do navegador ficarem claros.
+- Nada de `@media (prefers-color-scheme: dark)`.
+- O verde `--locker` já é o "escuro" do app: fundo do Logbook e dos cards. Não crie outro.
 
 ## Botões
 
@@ -74,6 +83,7 @@ Cada PR de tela responde sim a tudo. Um "não" bloqueia o merge.
 - [ ] **Sem hero centralizado.** Texto alinhado à esquerda, na margem do caderno. Centralizar só o botão "Connect Hevy" numa tela vazia.
 - [ ] **Texto de verdade.** Nada de lorem, "Unlock your potential", "Track smarter". Use a voz do produto: "Log one workout. We'll be watching."
 - [ ] **Ação principal em fita (`--tape`), ação destrutiva em `--danger`** (texto + borda, nunca fundo). Nenhum botão com fundo `--rule` ou `--red`.
+- [ ] **Sem modo escuro**: `color-scheme: light`, nenhum `prefers-color-scheme: dark`.
 - [ ] **Um raio só** (`--radius`). Botão, bilhete e caixa de recados usam o mesmo.
 - [ ] **Alvo de toque com 44 px ou mais** (`--tap`), inclusive links do rodapé.
 - [ ] **Contraste AA**: 4,5:1 texto normal, 3:1 texto de 24 px ou mais. Nada de tinta ou vermelho sobre o verde.

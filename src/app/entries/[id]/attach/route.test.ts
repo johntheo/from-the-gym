@@ -8,12 +8,15 @@ import { encrypt } from "@/lib/crypto";
 import { HEVY_TIMEOUT_MS } from "@/lib/hevy-oauth";
 import { HEVY_API_URL } from "@/lib/hevy-sync";
 import { SESSION_COOKIE, signSession } from "@/lib/session";
+import { TZ_COOKIE } from "@/lib/zone";
+import { GET as download } from "../card/[format]/route";
 import { GET, POST } from "./route";
 
 // Nunca falamos com a Hevy de verdade aqui: anexar é irreversível (só sai pelo app da Hevy).
 let owner = "";
 let other = "";
 let calls: { url: URL; method: string; type: string | null; bytes: number }[] = [];
+let uploaded: Buffer | null = null;
 let media = 0;
 let getStatus = 200;
 let postStatus = 201;
@@ -27,6 +30,7 @@ const fetchMock = vi.fn(async (input: URL | string, init: RequestInit = {}) => {
   const method = init.method ?? "GET";
   const body = init.body as ArrayBuffer | Uint8Array | undefined;
   calls.push({ url, method, type: new Headers(init.headers).get("content-type"), bytes: body?.byteLength ?? 0 });
+  if (body) uploaded = Buffer.from(body as ArrayBuffer);
   expect(url.origin).toBe(HEVY_API_URL);
   expect(new Headers(init.headers).get("authorization")).toBe("Bearer access-ok");
   const m = url.pathname.match(/^\/v1\/workouts\/([^/]+)(\/images)?$/);
@@ -73,6 +77,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   calls = [];
+  uploaded = null;
   media = 0;
   getStatus = 200;
   postStatus = 201;
@@ -173,6 +178,21 @@ describe("POST /entries/:id/attach (the lifter confirmed)", () => {
     expect((await post(id)).status).toBe(409);
     expect((await get(id)).status).toBe(409);
     expect(calls).toEqual([]);
+  }, 30_000);
+
+  it("uploads the same card the download gives: the workout's title and start, in the lifter's zone", async () => {
+    await db.insert(workouts).values({ lifterId: owner, id: "push-day", startTime: new Date("2026-12-20T20:21:00Z"), data: { id: "push-day", title: "Push Day" } });
+    const id = await newEntry(owner, "push-day");
+    const inLA = (method: string) => {
+      const r = req(method, id, owner);
+      r.cookies.set(TZ_COOKIE, "America/Los_Angeles");
+      return r;
+    };
+    const card = await download(inLA("GET"), { params: Promise.resolve({ id, format: "1x1" }) });
+    expect(card.status).toBe(200);
+    expect((await POST(inLA("POST"), ctx(id))).status).toBe(201);
+    // The meta line is only pixels here: the same bytes mean the same title, time and zone.
+    expect(uploaded?.equals(Buffer.from(await card.arrayBuffer()))).toBe(true);
   }, 30_000);
 
   it("uploads once when the lifter taps twice at the same time", async () => {

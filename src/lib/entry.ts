@@ -58,7 +58,7 @@ export async function lifterEntry(sessionCookie: string | undefined, id: string,
   const timeZone = await lifterZone(lifterId, cookieZone);
   const [entry] = await db
     .select({
-      id: entries.id, kind: entries.kind, text: entries.text, character: entries.character, role: entries.role, createdAt: entries.createdAt,
+      id: entries.id, lifterId: entries.lifterId, kind: entries.kind, text: entries.text, character: entries.character, role: entries.role, createdAt: entries.createdAt,
       workoutId: entries.workoutId, attachedAt: entries.attachedAt, attachPendingMedia: entries.attachPendingMedia,
       // The workout's title and start: the card's meta line (noteMeta), never sent to the LLM.
       title: sql<string | null>`${workouts.data}->>'title'`, startTime: pageStart(timeZone),

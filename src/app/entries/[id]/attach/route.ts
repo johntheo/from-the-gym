@@ -4,14 +4,15 @@ import { cardImage } from "@/cards/card";
 import { db } from "@/db";
 import { entries } from "@/db/schema";
 import { attachOff } from "@/lib/attach";
+import { lifterEntry } from "@/lib/entry";
 import { getAccessToken, HEVY_TIMEOUT_MS } from "@/lib/hevy-oauth";
 import { HEVY_API_URL } from "@/lib/hevy-sync";
-import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { SESSION_COOKIE } from "@/lib/session";
+import { TZ_COOKIE } from "@/lib/zone";
 
 // "Add to my Hevy workout" (docs/SPEC.md#anexar-à-hevy): GET is the preview, POST runs only after the lifter confirms.
 // Only POST /v1/workouts/{id}/images: never PUT the workout, it can make it public. An image only comes off in the Hevy app.
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_MEDIA = 3;
 
 // The scope is chosen per app on Hevy and isn't in the token response, so a missing modify-workout shows up as a 403.
@@ -27,12 +28,9 @@ const ERRORS: Record<number, string> = {
 const fail = (status: number) =>
   Response.json({ error: ERRORS[status] ?? "Hevy didn't answer. Try again in a minute." }, { status: ERRORS[status] ? status : 502 });
 
-async function ownEntry(request: NextRequest, id: string) {
-  const lifterId = verifySession(request.cookies.get(SESSION_COOKIE)?.value);
-  if (!lifterId || !UUID.test(id)) return null;
-  const [entry] = await db.select().from(entries).where(and(eq(entries.id, id), eq(entries.lifterId, lifterId))).limit(1);
-  return entry ?? null;
-}
+// The card route's entry, so the attached card is the downloaded one: same title, time and zone.
+const ownEntry = (request: NextRequest, id: string) =>
+  lifterEntry(request.cookies.get(SESSION_COOKIE)?.value, id, request.cookies.get(TZ_COOKIE)?.value);
 
 // A refused refresh, a network error or a timeout is null: Hevy may or may not have the request. Any answer is a Response.
 const hevy = async (lifterId: string, path: string, init: RequestInit = {}) => {
